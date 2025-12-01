@@ -1,0 +1,625 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  RefreshControl,
+  Alert,
+  Animated,
+  Easing,
+} from 'react-native';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  fetchBookingsStart,
+  fetchBookingsSuccess,
+  fetchBookingsFailure
+} from '../../store/slices/bookingSlice';
+import { bookingService } from '../../services/bookingService';
+import Card from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
+import AttractionsScreen from '../explore/AttractionsScreen';
+import MapScreen from '../explore/MapScreen';
+import { useTutorial } from '../../context/TutorialContext';
+import { lightTheme } from '../../styles/theme';
+
+
+const TicketsScreen = ({ navigation }) => {
+  const [refreshing, setRefreshing] = useState(false);
+  const [filterType, setFilterType] = useState('all');
+  const dispatch = useDispatch();
+  const { bookings } = useSelector(state => state.bookings);
+  const filterAnim = useRef(new Animated.Value(0)).current;
+  const [filterButtonWidths, setFilterButtonWidths] = useState([0, 0, 0, 0]);
+
+  const { t } = useTranslation();
+  const { registerElement } = useTutorial();
+  const ticketsTabRef = useRef(null);
+
+  useEffect(() => {
+    loadBookings();
+    registerElement('ticketsTab', ticketsTabRef);
+  }, []);
+
+
+  const loadBookings = async () => {
+    setRefreshing(true);
+    dispatch(fetchBookingsStart());
+
+    try {
+      const result = await bookingService.getBookings();
+      dispatch(fetchBookingsSuccess(result));
+    } catch (error) {
+      dispatch(fetchBookingsFailure(error.message));
+      // Alert.alert('Nessun ticket disponibile', 'Non hai ancora acquistato nessun ticket.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const getFilterIndex = (type) => {
+    if (type === 'all') return 0;
+    if (type === 'confirmed') return 1;
+    if (type === 'used') return 2;
+    if (type === 'cancelled') return 3;
+    return 0;
+  };
+
+  const filteredBookings = bookings.filter(booking => {
+    if (!booking) return false;
+    if (filterType === 'all') return true;
+    return booking.status === filterType;
+  });
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'confirmed':
+        return '#4CAF50';
+      case 'used':
+        return '#007AFF';
+      case 'cancelled':
+        return '#FF3B30';
+      default:
+        return '#666';
+    }
+  };
+
+  const getStatusText = (status) => {
+    switch (status) {
+      case 'confirmed':
+        return t('active');
+      case 'used':
+        return t('used');
+      case 'cancelled':
+        return t('cancelled');
+      case 'expired':
+        return t('expired');
+      default:
+        return status;
+    }
+  };
+
+  const handleUseTicket = async (booking) => {
+    Alert.alert(
+      t('useTicket'),
+      t('confirmUseTicket', { name: booking.serviceName }),
+      [
+        { text: t('cancel'), style: 'cancel' },
+        {
+          text: 'Utilizza',
+          onPress: async () => {
+            try {
+              await bookingService.updateBookingStatus(booking.id, 'used');
+              Alert.alert(t('success'), t('ticketUsed'));
+              loadBookings();
+
+              // Navigazione automatica alla mappa con navigazione avviata
+              // Timeout aumentato per dare tempo al GPS di inizializzarsi
+              setTimeout(() => {
+                navigation.navigate('Attrazioni', {
+                  fromTickets: true,
+                  selectedLocationId: booking.locationId || booking.serviceId,
+                  autoNavigate: true
+                });
+              }, 2500);
+            } catch (error) {
+              Alert.alert(t('error'), t('ticketUseError'));
+            }
+          }
+        },
+      ]
+    );
+  };
+
+  const handleDeleteTicket = async (booking) => {
+    if (booking.status !== 'used') {
+      Alert.alert('Errore', 'Il ticket deve essere utilizzato prima di poter essere eliminato.');
+      return;
+    }
+    Alert.alert(
+      'Elimina Ticket',
+      `Sei sicuro di voler eliminare il ticket per ${booking.serviceName}?`,
+      [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Elimina',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await bookingService.cancelBooking(booking.id);
+              Alert.alert('Successo', 'Ticket eliminato con successo');
+              loadBookings();
+            } catch (error) {
+              Alert.alert('Errore', 'Impossibile eliminare il ticket');
+            }
+          }
+        },
+      ]
+    );
+  };
+
+  const handleViewDetails = (booking) => {
+    navigation.navigate('Details', {
+      item: {
+        id: booking.serviceId,
+        name: booking.serviceName,
+        type: booking.serviceType
+      }
+    });
+  };
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('it-IT', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Filter Tabs */}
+      <View style={styles.filtersContainer} pointerEvents="box-none" ref={ticketsTabRef}>
+        <View style={styles.filtersInner}>
+          <Animated.View
+            style={[
+              styles.filterSlider,
+              {
+                width: filterAnim.interpolate({
+                  inputRange: [0, 1, 2, 3],
+                  outputRange: filterButtonWidths
+                }),
+                transform: [{
+                  translateX: filterAnim.interpolate({
+                    inputRange: [0, 1, 2, 3],
+                    outputRange: [
+                      0,
+                      filterButtonWidths[0] + 8,
+                      filterButtonWidths[0] + 8 + filterButtonWidths[1] + 8,
+                      filterButtonWidths[0] + 8 + filterButtonWidths[1] + 8 + filterButtonWidths[2] + 8
+                    ]
+                  })
+                }]
+              }
+            ]}
+          />
+          <TouchableOpacity
+            style={styles.filterButton}
+            onPress={() => {
+              const index = getFilterIndex('all');
+              Animated.timing(filterAnim, {
+                toValue: index,
+                duration: 220,
+                useNativeDriver: false,
+                easing: Easing.bezier(0, 0, 0, 0.88)
+              }).start();
+              setFilterType('all');
+            }}
+            onLayout={(e) => {
+              const w = e.nativeEvent.layout.width;
+              setFilterButtonWidths(prev => [w, prev[1], prev[2], prev[3]]);
+            }}
+          >
+            <Text style={filterType === 'all' ? styles.filterActiveText : styles.filterText}>
+              {t('all')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.filterButton}
+            onPress={() => {
+              const index = getFilterIndex('confirmed');
+              Animated.timing(filterAnim, {
+                toValue: index,
+                duration: 220,
+                useNativeDriver: false,
+                easing: Easing.bezier(0, 0, 0, 0.88)
+              }).start();
+              setFilterType('confirmed');
+            }}
+            onLayout={(e) => {
+              const w = e.nativeEvent.layout.width;
+              setFilterButtonWidths(prev => [prev[0], w, prev[2], prev[3]]);
+            }}
+          >
+            <Text style={filterType === 'confirmed' ? styles.filterActiveText : styles.filterText}>
+              {t('active')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.filterButton}
+            onPress={() => {
+              const index = getFilterIndex('used');
+              Animated.timing(filterAnim, {
+                toValue: index,
+                duration: 220,
+                useNativeDriver: false,
+                easing: Easing.bezier(0, 0, 0, 0.88)
+              }).start();
+              setFilterType('used');
+            }}
+            onLayout={(e) => {
+              const w = e.nativeEvent.layout.width;
+              setFilterButtonWidths(prev => [prev[0], prev[1], w, prev[3]]);
+            }}
+          >
+            <Text style={filterType === 'used' ? styles.filterActiveText : styles.filterText}>
+              {t('used')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.filterButton}
+            onPress={() => {
+              const index = getFilterIndex('cancelled');
+              Animated.timing(filterAnim, {
+                toValue: index,
+                duration: 220,
+                useNativeDriver: false,
+                easing: Easing.bezier(0, 0, 0, 0.88)
+              }).start();
+              setFilterType('cancelled');
+            }}
+            onLayout={(e) => {
+              const w = e.nativeEvent.layout.width;
+              setFilterButtonWidths(prev => [prev[0], prev[1], prev[2], w]);
+            }}
+          >
+            <Text style={filterType === 'cancelled' ? styles.filterActiveText : styles.filterText}>
+              {t('cancelled')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      {/* Tickets List */}
+      <ScrollView
+        style={styles.scrollView}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={loadBookings} />
+        }
+        contentContainerStyle={styles.contentContainer}
+      >
+        {filteredBookings.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="ticket" size={64} color="#1c4320a8" />
+            <Text style={styles.emptyStateTitle}>{t('noTickets')}</Text>
+            <Text style={styles.emptyStateText}>
+              {filterType === 'all'
+                ? t('noTicketsYet')
+                : t('noTicketsStatus', { status: getStatusText(filterType).toLowerCase() })
+              }
+            </Text>
+          </View>
+        ) : (
+          filteredBookings.map(booking => booking && (
+            <View key={booking.id} style={styles.ticketCard}>
+              {/* Ticket Header */}
+              <View style={styles.ticketHeader}>
+                <View style={styles.serviceInfo}>
+                  <Text style={styles.serviceName}>{booking.serviceName}</Text>
+                  <Text style={styles.bookingDate}>
+                    {formatDate(booking.date)} • {booking.time}
+                  </Text>
+                </View>
+                <View style={[
+                  styles.statusBadge,
+                  { backgroundColor: getStatusColor(booking.status) }
+                ]}>
+                  <Text style={styles.statusText}>
+                    {getStatusText(booking.status)}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Ticket Details */}
+              <View style={styles.ticketDetails}>
+                <View style={styles.detailItem}>
+                  <Ionicons name="calendar" size={16} color="#fff" />
+                  <Text style={styles.detailText}>
+                    {formatDate(booking.date)}
+                  </Text>
+                </View>
+                <View style={styles.detailItem}>
+                  <Ionicons name="time" size={16} color="#fff" />
+                  <Text style={styles.detailText}>{booking.time}</Text>
+                </View>
+                <View style={styles.detailItem}>
+                  <Ionicons name="person" size={16} color="#fff" />
+                  <Text style={styles.detailText}>{t('onePerson')}</Text>
+                </View>
+                <View style={styles.detailItem}>
+                  <Ionicons name="cash" size={16} color="#fff" />
+                  <Text style={styles.detailText}>{booking.price}€</Text>
+                </View>
+              </View>
+
+              {/* QR Code Placeholder */}
+              {booking.status === 'confirmed' && (
+                <View style={styles.qrSection}>
+                  <View style={styles.qrPlaceholder}>
+                    <Ionicons name="qr-code" size={40} color="#6B7C4A" />
+                    <Text style={styles.qrText}>{t('qrCode')}</Text>
+                  </View>
+                </View>
+              )}
+
+              {/* Ticket Actions */}
+              <View style={styles.ticketActions}>
+                {booking.status === 'confirmed' && (
+                  <TouchableOpacity
+                    style={styles.useButton}
+                    onPress={() => handleUseTicket(booking)}
+                  >
+                    <Text style={styles.useButtonText}>{t('useTicketButton')}</Text>
+                  </TouchableOpacity>
+                )}
+                {booking.status === 'used' && (
+                  <TouchableOpacity
+                    style={styles.deleteButton}
+                    onPress={() => handleDeleteTicket(booking)}
+                  >
+                    <Text style={styles.deleteButtonText}>Elimina</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={styles.detailsButton}
+                  onPress={() => handleViewDetails(booking)}
+                >
+                  <Text style={styles.detailsButtonText}>{t('details')}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#1c432067',
+
+  },
+  filtersContainer: {
+    position: 'absolute',
+    bottom: 20,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 999,
+    elevation: 999,
+  },
+  filtersInner: {
+    flexDirection: 'row',
+    backgroundColor: '#1c4320a8',
+    padding: 8,
+    borderRadius: 24,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 8,
+  },
+  filterButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginHorizontal: 4,
+  },
+  filterText: {
+    color: '#fff',
+    fontWeight: '600',
+    textAlign: 'center',
+    fontSize: 14,
+  },
+  filterActiveText: {
+    color: '#fff',
+    fontWeight: '600',
+    textAlign: 'center',
+    fontSize: 14,
+  },
+  filterSlider: {
+    position: 'absolute',
+    top: 4,
+    left: 12,
+    height: 40,
+    backgroundColor: '#557129',
+    borderRadius: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  scrollView: {
+    flex: 1,
+    marginTop: "15%",
+  },
+  contentContainer: {
+    padding: 15,
+    paddingBottom: 80,
+  },
+  ticketCard: {
+    backgroundColor: '#1c432077',
+    borderRadius: 12,
+    padding: 15,
+    marginBottom: 15,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 3,
+    position: 'relative',
+  },
+  deleteButton: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    padding: 8,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    zIndex: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 3,
+  },
+  ticketHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 15,
+  },
+
+  serviceInfo: {
+    flex: 1,
+    marginRight: 10,
+  },
+  serviceName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 5,
+  },
+  bookingDate: {
+    fontSize: 14,
+    color: '#fff',
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  statusText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  ticketDetails: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: 15,
+  },
+  detailItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '50%',
+    marginBottom: 8,
+  },
+  detailText: {
+    fontSize: 14,
+    color: '#fff',
+    marginLeft: 6,
+  },
+  qrSection: {
+    alignItems: 'center',
+    marginBottom: 15,
+    padding: 20,
+    backgroundColor: '#f8f9faa2',
+    borderRadius: 8,
+  },
+  qrPlaceholder: {
+    alignItems: 'center',
+  },
+  qrText: {
+    marginTop: 8,
+    fontSize: 12,
+    color: '#1C4320',
+    fontWeight: '600',
+  },
+  ticketActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  useButton: {
+    flex: 1,
+    backgroundColor: '#557129',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  useButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  deleteButton: {
+    flex: 1,
+    backgroundColor: '#a32121ff',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  deleteButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  detailsButton: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#1e280eff',
+
+  },
+  detailsButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 40,
+    marginTop: 50,
+  },
+  emptyStateTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: lightTheme.colors.primaryDark,
+    marginTop: 20,
+    marginBottom: 10,
+  },
+  emptyStateText: {
+    fontSize: 14,
+    color:  lightTheme.colors.primaryDark,
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  exploreButton: {
+    marginTop: 10,
+    borderRadius: 24,
+  },
+});
+
+export default TicketsScreen;
