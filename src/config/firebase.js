@@ -3,6 +3,7 @@ import { initializeAuth, getAuth, getReactNativePersistence } from 'firebase/aut
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { connectAuthEmulator } from 'firebase/auth';
 import { Platform, LogBox, NativeModules } from 'react-native';
+import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Firebase configuration
@@ -38,6 +39,20 @@ const resolveEmulatorHost = () => {
     return process.env.EXPO_PUBLIC_EMULATOR_HOST;
   }
 
+  // Try to read host/IP from Expo config (more reliable on physical device than scriptURL with tunnel)
+  const expoHost =
+    Constants.expoConfig?.hostUri ||
+    Constants.manifest?.hostUri ||
+    Constants.manifest?.debuggerHost ||
+    Constants.expoGoConfig?.debuggerHost;
+
+  if (expoHost) {
+    const match = expoHost.match(/^([^:]+)/);
+    if (match?.[1]) {
+      return match[1];
+    }
+  }
+
   // Try to infer Metro host from the bundle URL (works on simulator and device)
   const scriptURL = NativeModules?.SourceCode?.scriptURL;
   if (scriptURL) {
@@ -52,8 +67,9 @@ const resolveEmulatorHost = () => {
 };
 
 // You can disable emulators with EXPO_PUBLIC_USE_FIREBASE_EMULATOR=false (e.g. for real backend tests on device)
+// Exclude standalone builds (physical devices) to allow real Firebase auth for Apple login
 const shouldUseEmulator =
-  __DEV__ && process.env.EXPO_PUBLIC_USE_FIREBASE_EMULATOR !== 'false';
+  __DEV__ && Constants.executionEnvironment !== 'standalone' && process.env.EXPO_PUBLIC_USE_FIREBASE_EMULATOR !== 'false';
 
 // NOW connect to emulators in development
 if (shouldUseEmulator) {
