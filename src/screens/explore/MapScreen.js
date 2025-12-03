@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -19,22 +19,21 @@ import { useSelector } from 'react-redux';
 import Card from '../../components/ui/Card';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
-import MapView, { Marker, Callout, Polyline } from 'react-native-maps';
+import { Audio, Video, ResizeMode } from 'expo-av';
+import MapView, { Marker, Callout } from 'react-native-maps';
 import MapViewDirections from 'react-native-maps-directions';
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
-import { DOMParser } from 'xmldom';
-import { gpx } from '@tmcw/togeojson';
-import { Asset } from 'expo-asset';
 import GOOGLE_MAPS_APIKEY from '../../config/maps';
 import { useTutorial } from '../../context/TutorialContext';
+import { VIDEO_POINTS, MOCK_DATA } from '../../utils/constants';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const MapScreen = ({ navigation }) => {
   const route = useRoute();
-  const { type, fromTickets, selectedLocationId, autoNavigate } = route.params || {};
+  const { type, fromTickets, selectedLocationId, autoNavigate, showVideos } = route.params || {};
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const offsetAnim = useRef(new Animated.Value(0)).current;
@@ -73,6 +72,32 @@ const MapScreen = ({ navigation }) => {
   }, [registerElement, viewMode]);
   const TOGGLE_HEIGHT = 48;
   const DROPDOWN_HEIGHT = 56;
+  const SHOW_FILTERS = false; // Set to true to show filters
+
+  const normalizeLocation = (item, fallbackType) => ({
+    id: item.id,
+    key: `${item.type || fallbackType}-${item.id}`,
+    name: item.name,
+    type: item.type || fallbackType,
+    address: item.address || item.location || '',
+    description: item.description || '',
+    price: item.price ? String(item.price) : '',
+    latitude: item.latitude || item.coordinates?.latitude,
+    longitude: item.longitude || item.coordinates?.longitude,
+  });
+
+  // Locations usate nel ListView (e sulla mappa): sostituisci con i dati reali da API/store se disponibile
+  const locations = useMemo(() => {
+    const attractions = (MOCK_DATA?.ATTRACTIONS || []).map(attr => normalizeLocation(attr, 'attraction'));
+    const restaurants = (MOCK_DATA?.RESTAURANTS || []).map(rest => normalizeLocation(rest, 'restaurant'));
+    const bnbList = (MOCK_DATA?.BNB || []).map(bnbItem => normalizeLocation(bnbItem, 'bnb'));
+    const all = [
+      ...attractions,
+      ...restaurants,
+      ...bnbList,
+    ];
+    return all.filter(loc => loc.latitude && loc.longitude);
+  }, []);
 
   const getInitialRegion = () => {
     return {
@@ -91,7 +116,6 @@ const MapScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [dropdownHeight, setDropdownHeight] = useState(DROPDOWN_HEIGHT);
   const [filterButtonWidths, setFilterButtonWidths] = useState([0, 0, 0, 0]);
-  const [gpxTracks, setGpxTracks] = useState([]);
   const [currentRegion, setCurrentRegion] = useState(getInitialRegion());
   const [isNavigating, setIsNavigating] = useState(false);
   const [destination, setDestination] = useState(null);
@@ -101,6 +125,101 @@ const MapScreen = ({ navigation }) => {
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [showRoutePreview, setShowRoutePreview] = useState(false);
   const [previewDestination, setPreviewDestination] = useState(null);
+  const [pendingNavigation, setPendingNavigation] = useState(false);
+  const [requestingLocation, setRequestingLocation] = useState(false);
+  const [showVideoPoints, setShowVideoPoints] = useState(!!showVideos);
+
+  const VideoPointCard = ({ item }) => {
+    const videoRef = useRef(null);
+    const [isPlaying, setIsPlaying] = useState(false);
+    const [isLoaded, setIsLoaded] = useState(false);
+    const [showVideo, setShowVideo] = useState(false);
+    const IOS_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX ?? 1;
+    const ANDROID_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX ?? 1;
+
+    const ensureAudio = async () => {
+      try {
+        await Audio.setAudioModeAsync({
+          allowsRecordingIOS: false,
+          staysActiveInBackground: false,
+          playsInSilentModeIOS: true,
+          shouldDuckAndroid: false,
+          playThroughEarpieceAndroid: false,
+          interruptionModeIOS: IOS_INTERRUPTION_MODE,
+          interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
+        });
+      } catch (error) {
+        // ignore
+      }
+    };
+
+    const handlePlay = async () => {
+      try {
+        if (!videoRef.current) return;
+        await ensureAudio();
+        const status = await videoRef.current.getStatusAsync();
+        if (!status.isLoaded) {
+          await videoRef.current.loadAsync(
+            item.video,
+            { shouldPlay: true, isMuted: false, volume: 1.0, rate: 1.0, positionMillis: 0 },
+            true
+          );
+        } else {
+          await videoRef.current.playFromPositionAsync(0);
+        }
+        setShowVideo(true); // mostra il video solo quando è pronto a partire
+        // Su Android presentFullscreenPlayer genera errore: abilitalo solo su iOS
+        if (Platform.OS === 'ios' && videoRef.current.presentFullscreenPlayer) {
+          await videoRef.current.presentFullscreenPlayer();
+        }
+        setIsPlaying(true);
+      } catch (error) {
+        Alert.alert('Errore', 'Impossibile riprodurre il video.');
+      }
+    };
+
+    useEffect(() => {
+      return () => {
+        if (videoRef.current) {
+          videoRef.current.unloadAsync().catch(() => {});
+        }
+      };
+    }, []);
+
+    return (
+      <TouchableOpacity style={styles.videoCard} onPress={handlePlay} activeOpacity={0.9}>
+        <Video
+          ref={videoRef}
+          source={item.video}
+          style={[styles.videoCardPlayer, !showVideo && styles.hiddenVideo]}
+          resizeMode={ResizeMode.CONTAIN}
+          useNativeControls={false}
+          isMuted={false}
+          volume={1.0}
+          shouldPlay={false}
+          onLoad={() => {
+            setIsLoaded(true);
+          }}
+          onError={() => Alert.alert('Errore', 'Non è stato possibile riprodurre il video.')}
+          onPlaybackStatusUpdate={(status) => {
+            setIsPlaying(status.isPlaying);
+            if (status.didJustFinish || status.isPlaying === false) {
+              setShowVideo(false);
+            }
+          }}
+        />
+        <View style={styles.videoCardOverlay}>
+          <Ionicons
+            name={isPlaying ? 'pause-circle' : 'play-circle'}
+            size={40}
+            color="#6B7C4A"
+          />
+          <Text style={styles.videoCardTitle}>{item.title}</Text>
+          <Text style={styles.videoCardDesc}>{item.description}</Text>
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   // Initialize filter animation
   useEffect(() => {
@@ -122,24 +241,48 @@ const MapScreen = ({ navigation }) => {
     if (route.params?.viewMode) {
       setViewMode(route.params.viewMode);
     }
+    if (route.params?.showVideos) {
+      setShowVideoPoints(true);
+    }
   }, [route.params?.viewMode]);
 
   // Handle selectedLocationId and autoNavigate from route params
   useEffect(() => {
-    if (selectedLocationId) {
-      const location = locations.find(loc => loc.id === selectedLocationId);
-      if (location) {
-        setSelectedLocation(location);
-        if (autoNavigate) {
-          setTimeout(() => {
-            startNavigation(location);
-          }, 500); // Small delay to ensure map is ready
-        } else {
-          setShowLocationModal(true);
+    if (!selectedLocationId) return;
+
+    const normalizedId = typeof selectedLocationId === 'string'
+      ? parseInt(selectedLocationId, 10)
+      : selectedLocationId;
+
+  const location = locations.find(
+      loc =>
+        loc.id === normalizedId ||
+        loc.id === selectedLocationId ||
+        loc.id.toString() === String(selectedLocationId)
+    );
+
+    if (location) {
+      setSelectedLocation(location);
+      if (autoNavigate) {
+        setPendingNavigation(true);
+        if (!currentLocation) {
+          requestCurrentLocation({ alertOnError: false });
         }
+      } else {
+        setShowLocationModal(true);
       }
+    } else {
+      Alert.alert('Luogo non trovato', 'Non è stato possibile trovare la destinazione del ticket.');
     }
-  }, [selectedLocationId, autoNavigate, locations]);
+  }, [selectedLocationId, autoNavigate, locations, currentLocation]);
+
+  // Trigger automatic navigation only when location and GPS are ready
+  useEffect(() => {
+    if (pendingNavigation && selectedLocation && currentLocation && !isNavigating) {
+      startNavigation(selectedLocation);
+      setPendingNavigation(false);
+    }
+  }, [pendingNavigation, selectedLocation, currentLocation, isNavigating]);
 
 
 
@@ -166,72 +309,39 @@ const MapScreen = ({ navigation }) => {
     setFiltersExpanded(prev => !prev);
   };
 
-  const getFilterIndex = (type) => {
-    if (type === 'all') return 0;
-    if (type === 'attractions') return 1;
-    if (type === 'restaurants') return 2;
-    if (type === 'bnb') return 3;
-    return 0;
-  };
+  // const getFilterIndex = (type) => {
+  //   if (type === 'all') return 0;
+  //   if (type === 'attractions') return 1;
+  //   if (type === 'restaurants') return 2;
+  //   if (type === 'bnb') return 3;
+  //   return 0;
+  // };
 
   // Sample locations data
-  const locations = [
-    {
-      id: 1,
-      name: 'Castello di Brindisi di Montagna',
-      type: 'attraction',
-      address: 'Piazza Castello, 85010 Brindisi di Montagna PZ',
-      description: 'Antico castello medievale con ricca storia',
-      phone: '+39 0972 238 511',
-      price: '10',
-      latitude: 40.6093561,
-      longitude: 15.9373578,
-    },
-    {
-      id: 2,
-      name: 'La Spaghetteria',
-      type: 'restaurant',
-      address: 'Via Roma, 123, 85010 Brindisi di Montagna PZ',
-      description: 'Ristorante specializzato in pasta fresca',
-      phone: '+39 0972 238 512',
-      price: 'Menu da 30',
-      latitude: 40.6093561,
-      longitude: 15.9373578,
-    },
-    {
-      id: 3,
-      name: 'B&B Brindisi di Montagna',
-      type: 'bnb',
-      address: 'Corso Garibaldi, 456, 85010 Brindisi di Montagna PZ',
-      description: 'Bed and breakfast accogliente nel centro storico',
-      phone: '+39 0972 238 513',
-      price: '60',
-      latitude: 40.6093561,
-      longitude: 15.9373578,
-    },
-    {
-      id: 4,
-      name: 'Cattedrale di Brindisi di Montagna',
-      type: 'attraction',
-      address: 'Piazza Duomo, 85010 Brindisi di Montagna PZ',
-      description: 'Cattedrale storica con architettura unica',
-      phone: '+39 0972 238 514',
-      price: '8',
-      latitude: 40.6093561,
-      longitude: 15.9373578,
-    },
-    {
-      id: 5,
-      name: 'Ristorante Le Colline',
-      type: 'restaurant',
-      address: 'Via Dante, 789, 85010 Brindisi di Montagna PZ',
-      description: 'Cucina tradizionale italiana con vista panoramica',
-      phone: '+39 0972 238 515',
-      price: 'Menu da 35',
-      latitude: 40.6093561,
-      longitude: 15.9373578,
-    },
-  ];
+  // const locations = [
+  //   {
+  //     id: 1,
+  //     name: 'Castello Fittipaldi',
+  //     type: 'attraction',
+  //     address: 'Piazza Castello, 85010 Brindisi di Montagna PZ',
+  //     description: 'Antico castello medievale con ricca storia',
+  //     phone: '+39 0972 238 511',
+  //     price: '10',
+  //     latitude: 40.6077609,
+  //     longitude: 15.9391058,
+  //   },
+  //   {
+  //     id: 2,
+  //     name: 'Lottino Spirits',
+  //     type: 'restaurant',
+  //     address: 'Via Enrico de Nicola, 40, 85050 Tito PZ',
+  //     description: 'Distilleria e cocktail bar locale',
+  //     phone: '+39 000 000 0000',
+  //     price: '€€',
+  //     latitude: 40.6056579,
+  //     longitude: 15.6950411,
+  //   },
+  // ];
 
   // Filter locations based on type
   const filteredLocations = locations.filter(loc => {
@@ -242,86 +352,52 @@ const MapScreen = ({ navigation }) => {
     return true;
   });
 
-  // Request location permission and get current location
-  useEffect(() => {
-    (async () => {
-      try {
-        const servicesEnabled = await Location.hasServicesEnabledAsync();
-        if (!servicesEnabled) {
-          Alert.alert(
-            'GPS disattivato',
-            'Attiva la posizione sul dispositivo e riprova.'
-          );
-          return;
-        }
+  const requestCurrentLocation = async ({ alertOnError = true } = {}) => {
+    try {
+      setRequestingLocation(true);
+      const servicesEnabled = await Location.hasServicesEnabledAsync();
+      if (!servicesEnabled) {
+        Alert.alert(
+          'GPS disattivato',
+          'Attiva la posizione sul dispositivo e riprova.'
+        );
+        return false;
+      }
 
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') {
-          Alert.alert('Permesso negato', 'Permesso di accesso alla posizione negato');
-          return;
-        }
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permesso negato', 'Permesso di accesso alla posizione negato');
+        return false;
+      }
 
-        const location = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.High,
-        });
+      const location = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
 
-        setCurrentLocation({
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
-          latitudeDelta: 0.01,
-          longitudeDelta: 0.01,
-        });
-      } catch (error) {
-        console.warn('Errore ottenendo la posizione:', error);
+      setCurrentLocation({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+        latitudeDelta: 0.01,
+        longitudeDelta: 0.01,
+      });
+      return true;
+    } catch (error) {
+      console.warn('Errore ottenendo la posizione:', error);
+      if (alertOnError) {
         Alert.alert(
           'Posizione non disponibile',
           'Impossibile ottenere la posizione corrente. Verifica permessi e GPS e riprova.'
         );
       }
-    })();
-  }, []);
+      return false;
+    } finally {
+      setRequestingLocation(false);
+    }
+  };
 
-  // Load GPX tracks
+  // Request location permission and get current location
   useEffect(() => {
-    const loadGpxTracks = async () => {
-      try {
-        const gpxFiles = [
-          { uri: require('../../../assets/gpx/file1.gpx'), type: 'attraction' },
-        ];
-
-        const tracks = [];
-        for (const gpxFile of gpxFiles) {
-          try {
-            const asset = Asset.fromModule(gpxFile.uri);
-            await asset.downloadAsync();
-            const response = await fetch(asset.localUri || asset.uri);
-            const gpxText = await response.text();
-            const parser = new DOMParser();
-            const gpxDoc = parser.parseFromString(gpxText, 'text/xml');
-            const geoJson = gpx(gpxDoc);
-
-            if (geoJson.features && geoJson.features.length > 0) {
-              geoJson.features.forEach(feature => {
-                if (feature.geometry.type === 'LineString') {
-                  const coordinates = feature.geometry.coordinates.map(coord => ({
-                    latitude: coord[1],
-                    longitude: coord[0],
-                  }));
-                  tracks.push({ coordinates, type: gpxFile.type });
-                }
-              });
-            }
-          } catch (error) {
-            console.error('Error loading GPX file:', error);
-          }
-        }
-        setGpxTracks(tracks);
-      } catch (error) {
-        console.error('Error loading GPX tracks:', error);
-      }
-    };
-
-    loadGpxTracks();
+    requestCurrentLocation({ alertOnError: false });
   }, []);
 
   // Start location updates when navigating
@@ -363,23 +439,6 @@ const MapScreen = ({ navigation }) => {
     );
   });
 
-  // Filter GPX tracks
-  const filteredGpxTracks = gpxTracks.filter(track => {
-    if (!filterType || filterType === 'all') return true;
-    if (filterType === 'attractions') return track.type === 'attraction';
-    if (filterType === 'restaurants') return track.type === 'restaurant';
-    if (filterType === 'bnb') return track.type === 'bnb';
-    return true;
-  });
-
-  // Get stroke color for GPX tracks
-  const getStrokeColor = (type) => {
-    if (type === 'attraction') return '#007AFF';
-    if (type === 'restaurant') return '#28a745';
-    if (type === 'bnb') return '#dc3545';
-    return '#007bffff';
-  };
-
   // Refresh function
   const onRefresh = () => {
     setRefreshing(true);
@@ -413,7 +472,8 @@ const MapScreen = ({ navigation }) => {
   // Start navigation to location (for map view - show route on map)
   const startNavigation = async (location) => {
     if (!currentLocation) {
-      Alert.alert('Posizione non disponibile', 'Impossibile ottenere la posizione corrente.');
+      setPendingNavigation(true);
+      await requestCurrentLocation({ alertOnError: false });
       return;
     }
 
@@ -425,7 +485,8 @@ const MapScreen = ({ navigation }) => {
       location.longitude
     );
 
-    const mode = distance > 0.004 ? 'WALKING' : 'DRIVING';
+    // Usa navigazione a piedi solo se la distanza è entro 3km, altrimenti auto
+    const mode = distance <= 3 ? 'WALKING' : 'DRIVING';
 
     // Set navigation state with initial data
     setIsNavigating(true);
@@ -499,6 +560,7 @@ const MapScreen = ({ navigation }) => {
           setIsNavigating(false);
           setDestination(null);
           setRouteInfo(null);
+          setPendingNavigation(false);
         }
       }]
     );
@@ -506,11 +568,12 @@ const MapScreen = ({ navigation }) => {
 
   // Handle directions ready
   const onDirectionsReady = (result) => {
-    setRouteInfo({
+    setRouteInfo(prev => ({
+      ...prev,
       distance: result.distance,
       duration: result.duration,
       coordinates: result.coordinates
-    });
+    }));
   };
 
   // Handle directions error
@@ -544,6 +607,12 @@ const MapScreen = ({ navigation }) => {
     const now = new Date();
     const arrivalTime = new Date(now.getTime() + routeInfo.duration * 60000);
     return arrivalTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const getModeLabel = () => {
+    if (routeInfo?.mode === 'WALKING') return 'Camminando';
+    if (routeInfo?.mode === 'DRIVING') return 'In auto';
+    return null;
   };
 
   // Handle marker press
@@ -588,7 +657,12 @@ const MapScreen = ({ navigation }) => {
       }
       setShowLocationModal(false);
       setTimeout(() => {
-        startNavigation(selectedLocation);
+        if (!currentLocation) {
+          setPendingNavigation(true);
+          requestCurrentLocation({ alertOnError: false });
+        } else {
+          startNavigation(selectedLocation);
+        }
       }, 300);
     }
   };
@@ -629,7 +703,7 @@ const MapScreen = ({ navigation }) => {
         </View>
 
         {/* Filter Icon for List View */}
-        {viewMode === 'list' && (
+        {viewMode === 'list' && SHOW_FILTERS && (
           <TouchableOpacity ref={toggleButtonRef} testID="toggleButton" style={styles.filterIconTopRight} onPress={toggleFilters}>
             <Ionicons name="filter" size={20} color="#ffffff94" />
           </TouchableOpacity>
@@ -644,6 +718,11 @@ const MapScreen = ({ navigation }) => {
             <View style={styles.navigationDetails}>
               <Text style={styles.navigationText}>Navigando verso: {destination.name}</Text>
               <View style={styles.navigationStats}>
+                {getModeLabel() && (
+                  <Text style={styles.navigationStat}>
+                    Modalità: {getModeLabel()}
+                  </Text>
+                )}
                 {routeInfo && (
                   <>
                     <Text style={styles.navigationStat}>
@@ -694,7 +773,7 @@ const MapScreen = ({ navigation }) => {
             {/* Markers for locations */}
             {filteredLocations.map(location => (
               <Marker
-                key={location.id}
+                key={location.key || `${location.type}-${location.id}`}
                 coordinate={{
                   latitude: location.latitude,
                   longitude: location.longitude,
@@ -704,18 +783,6 @@ const MapScreen = ({ navigation }) => {
                     location.type === 'restaurant' ? '#28a745' : '#dc3545'
                 }
                 onPress={() => handleMarkerPress(location)}
-              />
-            ))}
-
-            {/* GPX Tracks */}
-            {filteredGpxTracks.map((track, index) => (
-              <Polyline
-                key={index}
-                coordinates={track.coordinates}
-                strokeColor={getStrokeColor(track.type)}
-                strokeWidth={3}
-                lineCap="round"
-                lineJoin="round"
               />
             ))}
 
@@ -738,37 +805,62 @@ const MapScreen = ({ navigation }) => {
           </MapView>
         ) : (
           // List View
-          <View style={styles.listContainer}>
+          <View style={[
+            styles.listContainer,
+            showVideoPoints && styles.videoListBackground
+          ]}>
             <Animated.View style={{ flex: 1, transform: [{ translateY: offsetAnim }] }}>
-              <FlatList
-                data={filteredBySearch}
-                keyExtractor={item => item.id.toString()}
-                renderItem={({ item, index }) => (
-                  <Card
-                    ref={index === 0 ? firstCardRef : null}
-                    testID={index === 0 ? 'firstCard' : undefined}
-                    title={item.name}
-                    subtitle={item.address}
-                    description={item.description}
-                    // price={item.price}
-                    onPress={() => navigation.navigate('Details', { item: { ...item, type: item.type } })}
-                    actionText="VEDI DETTAGLI"
-                    showPointer={index === 0}
-                  />
-                )}
-                contentContainerStyle={[styles.listContent, {
-                  paddingTop: (insets.top || 0) + 12 + TOGGLE_HEIGHT + 16,
-                  paddingBottom: 20
-                }]}
-                refreshControl={
-                  <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={onRefresh}
-                    colors={['#2E714A']}
-                  />
-                }
-                showsVerticalScrollIndicator={false}
-              />
+              {showVideoPoints ? (
+                <FlatList
+                  data={VIDEO_POINTS}
+                  keyExtractor={item => item.id.toString()}
+                  renderItem={({ item }) => (
+                    <VideoPointCard item={item} />
+                  )}
+                  contentContainerStyle={[styles.listContent, {
+                    paddingTop: (insets.top || 0) + 12 + TOGGLE_HEIGHT + 16,
+                    paddingBottom: 20
+                  }]}
+                  showsVerticalScrollIndicator={false}
+                />
+              ) : bookings.some(b => b.status === 'used') ? (
+                <FlatList
+                  data={filteredBySearch}
+                  keyExtractor={item => item.key || `${item.type}-${item.id}`}
+                  renderItem={({ item, index }) => (
+                    <Card
+                      ref={index === 0 ? firstCardRef : null}
+                      testID={index === 0 ? 'firstCard' : undefined}
+                      title={item.name}
+                      subtitle={item.address}
+                      description={item.description}
+                      onPress={() => navigation.navigate('Details', { item: { ...item, type: item.type } })}
+                      actionText="VEDI DETTAGLI"
+                      showPointer={index === 0}
+                    />
+                  )}
+                  contentContainerStyle={[styles.listContent, {
+                    paddingTop: (insets.top || 0) + 12 + TOGGLE_HEIGHT + 16,
+                    paddingBottom: 20
+                  }]}
+                  refreshControl={
+                    <RefreshControl
+                      refreshing={refreshing}
+                      onRefresh={onRefresh}
+                      colors={['#2E714A']}
+                    />
+                  }
+                  showsVerticalScrollIndicator={false}
+                />
+              ) : (
+                <View style={styles.lockedListContainer}>
+                  <Ionicons name="lock-closed" size={52} color="#ffffff" />
+                  <Text style={styles.lockedTitle}>Percorsi bloccati</Text>
+                  <Text style={styles.lockedSubtitle}>
+                    Per vedere i punti, acquista e utilizza prima un ticket.
+                  </Text>
+                </View>
+              )}
             </Animated.View>
           </View>
         )}
@@ -821,13 +913,19 @@ const MapScreen = ({ navigation }) => {
 
       {/* Location Button */}
       {viewMode === 'map' && (
-        <TouchableOpacity style={styles.locateButton} onPress={centerOnUserLocation}>
+        <TouchableOpacity
+          style={[
+            styles.locateButton,
+            !SHOW_FILTERS && styles.locateButtonNoFilters
+          ]}
+          onPress={centerOnUserLocation}
+        >
           <Ionicons name="locate" size={24} color="#2E714A" />
         </TouchableOpacity>
       )}
 
       {/* Filters for Map View */}
-      {viewMode === 'map' ? (
+      {viewMode === 'map' && SHOW_FILTERS ? (
         <View style={styles.filtersContainer} pointerEvents="box-none">
           <View style={styles.filtersInner}>
             <Animated.View
@@ -938,7 +1036,8 @@ const MapScreen = ({ navigation }) => {
             </TouchableOpacity>
           </View>
         </View>
-      ) : (
+      ) : null}
+      {viewMode !== 'map' && SHOW_FILTERS ? (
         // Filters for List View (Dropdown)
         <View style={[styles.filtersDropdownContainer, { top: (insets.top || 0) + 12 + TOGGLE_HEIGHT + 10 }]} pointerEvents="box-none">
           {filtersExpanded && (
@@ -1058,7 +1157,7 @@ const MapScreen = ({ navigation }) => {
             </View>
           )}
         </View>
-      )}
+      ) : null}
     </View>
   );
 };
@@ -1266,6 +1365,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#ffffff94',
   },
+  videoListBackground: {
+    backgroundColor: '#1C4320',
+  },
   listContent: {
     paddingHorizontal: 16,
   },
@@ -1346,6 +1448,68 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 6,
     zIndex: 998,
+  },
+  locateButtonNoFilters: {
+    bottom: 30,
+  },
+  lockedListContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  lockedTitle: {
+    marginTop: 12,
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#fff',
+    textAlign: 'center',
+  },
+  lockedSubtitle: {
+    marginTop: 8,
+    fontSize: 14,
+    color: '#dfe6d7',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  videoCard: {
+    marginBottom: 16,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#1c4320ff',
+  },
+  videoCardPlayer: {
+    width: '100%',
+    height: 200,
+    backgroundColor: '#000',
+  },
+  videoCardOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.77)',
+    paddingHorizontal: 16,
+  },
+  videoCardTitle: {
+    marginTop: 8,
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#fff',
+    textAlign: 'center',
+  },
+  videoCardDesc: {
+    marginTop: 6,
+    fontSize: 14,
+    color: '#e8eedf',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  hiddenVideo: {
+    opacity: 0,
   },
 });
 

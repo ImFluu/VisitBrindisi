@@ -13,6 +13,7 @@ import {
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { Audio, Video, ResizeMode } from 'expo-av';
 import {
   fetchBookingsStart,
   fetchBookingsSuccess,
@@ -25,6 +26,82 @@ import AttractionsScreen from '../explore/AttractionsScreen';
 import MapScreen from '../explore/MapScreen';
 import { useTutorial } from '../../context/TutorialContext';
 import { lightTheme } from '../../styles/theme';
+
+const TicketVideoPlayer = ({ source, label }) => {
+  const videoRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const IOS_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX ?? 1;
+  const ANDROID_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX ?? 1;
+
+  useEffect(() => {
+    Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      staysActiveInBackground: false,
+      playsInSilentModeIOS: true,
+      shouldDuckAndroid: false,
+      playThroughEarpieceAndroid: false,
+      interruptionModeIOS: IOS_INTERRUPTION_MODE,
+      interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
+    }).catch(() => {});
+  }, []);
+
+  const togglePlay = async () => {
+    try {
+      if (!videoRef.current) return;
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: false,
+        staysActiveInBackground: false,
+        playsInSilentModeIOS: true,
+        shouldDuckAndroid: false,
+        playThroughEarpieceAndroid: false,
+        interruptionModeIOS: IOS_INTERRUPTION_MODE,
+        interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
+      });
+      await videoRef.current.setStatusAsync({
+        shouldPlay: true,
+        isMuted: false,
+        volume: 1.0,
+        rate: 1.0,
+        positionMillis: 0,
+      });
+      await videoRef.current.playAsync();
+      await videoRef.current.presentFullscreenPlayer();
+      setIsPlaying(true);
+    } catch (error) {
+      console.log('Ticket video error:', error);
+      Alert.alert('Errore', 'Impossibile avviare il video del ticket.');
+    }
+  };
+
+  return (
+    <TouchableOpacity style={styles.videoSection} onPress={togglePlay}>
+      <Video
+        ref={videoRef}
+        source={source}
+        style={styles.videoPlayer}
+        resizeMode={ResizeMode.CONTAIN}
+        useNativeControls
+        isMuted={false}
+        volume={1.0}
+        onLoad={() => {
+          videoRef.current?.setStatusAsync({ isMuted: false, volume: 1.0 });
+        }}
+        onError={() => {
+          Alert.alert('Errore', 'Non è stato possibile riprodurre il video.');
+        }}
+        onPlaybackStatusUpdate={(status) => setIsPlaying(status.isPlaying)}
+      />
+      <View style={styles.videoOverlay}>
+        <Ionicons
+          name={isPlaying ? 'pause-circle' : 'play-circle'}
+          size={42}
+          color="#6B7C4A"
+        />
+        <Text style={styles.qrText}>{label}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+};
 
 
 const TicketsScreen = ({ navigation }) => {
@@ -116,15 +193,14 @@ const TicketsScreen = ({ navigation }) => {
               Alert.alert(t('success'), t('ticketUsed'));
               loadBookings();
 
-              // Navigazione automatica alla mappa con navigazione avviata
-              // Timeout aumentato per dare tempo al GPS di inizializzarsi
+              // Dopo l'uso mostra la list view con i punti video
               setTimeout(() => {
                 navigation.navigate('Attrazioni', {
                   fromTickets: true,
-                  selectedLocationId: booking.locationId || booking.serviceId,
-                  autoNavigate: true
+                  viewMode: 'list',
+                  showVideos: true
                 });
-              }, 2500);
+              },1500);
             } catch (error) {
               Alert.alert(t('error'), t('ticketUseError'));
             }
@@ -354,14 +430,14 @@ const TicketsScreen = ({ navigation }) => {
                 </View>
               </View>
 
-              {/* QR Code Placeholder */}
+              {/* Video Player */}
               {booking.status === 'confirmed' && (
-                <View style={styles.qrSection}>
-                  <View style={styles.qrPlaceholder}>
-                    <Ionicons name="qr-code" size={40} color="#6B7C4A" />
-                    <Text style={styles.qrText}>{t('qrCode')}</Text>
-                  </View>
-                </View>
+                <TicketVideoPlayer
+                  source={require('../../../assets/video/strada-sussurri.mp4')}
+                  // label={t('qrCode', {
+                  //   defaultValue: 'Tocca l’icona per avviare il video del ticket'
+                  // })}
+                />
               )}
 
               {/* Ticket Actions */}
@@ -535,21 +611,37 @@ const styles = StyleSheet.create({
     color: '#fff',
     marginLeft: 6,
   },
-  qrSection: {
+  videoSection: {
     alignItems: 'center',
     marginBottom: 15,
-    padding: 20,
+    padding: 12,
     backgroundColor: '#f8f9faa2',
     borderRadius: 8,
+    overflow: 'hidden',
   },
-  qrPlaceholder: {
+  videoPlayer: {
+    width: '100%',
+    height: 200,
+    backgroundColor: '#000',
+    borderRadius: 8,
+  },
+  videoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    backgroundColor: 'rgba(0,0,0,0.12)',
   },
   qrText: {
     marginTop: 8,
     fontSize: 12,
     color: '#1C4320',
     fontWeight: '600',
+    textAlign: 'center',
   },
   ticketActions: {
     flexDirection: 'row',

@@ -8,10 +8,11 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "build:android": "expo build:android",
-    "build:ios": "expo build:ios"
+    "build:ios": "expo build:ios",
+    "eas:android:demo": "eas build -p android --profile demo-apk"
   },
   "dependencies": {
-    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-async-storage/async-storage": "^1.24.0",
     "@react-navigation/bottom-tabs": "7.0.0",
     "@react-navigation/native": "^7.1.17",
     "@react-navigation/stack": "7.0.0",
@@ -23,6 +24,7 @@
     "expo-apple-pay": "^0.5.8",
     "expo-asset": "~12.0.9",
     "expo-auth-session": "^7.0.8",
+    "expo-av": "~16.0.7",
     "expo-constants": "~18.0.9",
     "expo-facebook": "^9.1.0",
     "expo-file-system": "~19.0.17",
@@ -49,6 +51,7 @@
     "xmldom": "^0.6.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.20.0"
+    "@babel/core": "^7.20.0",
+    "eas-cli": "^0.0.0"
   }
 }
