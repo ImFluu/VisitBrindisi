@@ -1,72 +1,63 @@
-import { collection, addDoc, getDocs, deleteDoc, doc, updateDoc, query, where } from 'firebase/firestore';
-import { db } from '../config/firebase';
 import { firebaseAuthService } from './firebaseAuthService';
+import { API_BASE_URL } from '../config/api';
 
-const bookingsCollection = collection(db, 'bookings');
+const request = async (path, options = {}) => {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+    ...options,
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    throw new Error(errorBody || `Request failed with ${response.status}`);
+  }
+  return response.json();
+};
+
+const getCurrentUserOrThrow = (userOverride) => {
+  const user = userOverride || firebaseAuthService.getCurrentUser();
+  if (!user) {
+    throw new Error('Utente non autenticato');
+  }
+  return user;
+};
 
 export const bookingService = {
-  async getBookings() {
-    try {
-      // Ottieni l'utente corrente
-      const currentUser = firebaseAuthService.getCurrentUser();
-      if (!currentUser) {
-        throw new Error('Utente non autenticato');
-      }
-
-      // Filtra le prenotazioni per userId
-      const q = query(bookingsCollection, where('userId', '==', currentUser.uid));
-      const querySnapshot = await getDocs(q);
-      const bookings = [];
-      querySnapshot.forEach((doc) => {
-        bookings.push({ id: doc.id, ...doc.data() });
-      });
-      return bookings;
-    } catch (error) {
-      console.error('Firebase not available:', error.message);
-      throw new Error('Impossibile caricare le prenotazioni. Verifica la connessione a Firebase.');
-    }
+  async getBookings(userOverride) {
+    const user = getCurrentUserOrThrow(userOverride);
+    return request(`/bookings?userId=${encodeURIComponent(user.id)}`);
   },
 
-  async createBooking(bookingData) {
-    try {
-      // Ottieni l'utente corrente
-      const currentUser = firebaseAuthService.getCurrentUser();
-      if (!currentUser) {
-        throw new Error('Utente non autenticato');
-      }
-
-      const docRef = await addDoc(bookingsCollection, {
-        ...bookingData,
-        userId: currentUser.uid, // Aggiungi userId per filtrare le prenotazioni
-        status: 'confirmed',
-        locationId: bookingData.locationId || bookingData.serviceId, // Aggiunto locationId per compatibilità
-      });
-      return { id: docRef.id, ...bookingData, userId: currentUser.uid, status: 'confirmed', locationId: bookingData.locationId || bookingData.serviceId };
-    } catch (error) {
-      console.error('Firebase not available:', error.message);
-      throw new Error('Impossibile creare la prenotazione. Verifica la connessione a Firebase.');
-    }
+  async createBooking(bookingData, userOverride) {
+    const user = getCurrentUserOrThrow(userOverride);
+    const payload = {
+      ...bookingData,
+      userId: user.id,
+      status: bookingData.status || 'confirmed',
+    };
+    return request('/bookings', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   async updateBookingStatus(bookingId, status) {
-    try {
-      await updateDoc(doc(db, 'bookings', bookingId), {
-        status: status,
-      });
-      return { success: true, message: 'Stato prenotazione aggiornato' };
-    } catch (error) {
-      console.error('Firebase not available:', error.message);
-      throw new Error('Impossibile aggiornare la prenotazione. Verifica la connessione a Firebase.');
-    }
+    getCurrentUserOrThrow();
+    return request(`/bookings/${encodeURIComponent(bookingId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
   },
 
   async cancelBooking(bookingId) {
-    try {
-      await deleteDoc(doc(db, 'bookings', bookingId));
-      return { success: true, message: 'Prenotazione cancellata' };
-    } catch (error) {
-      console.error('Firebase not available:', error.message);
-      throw new Error('Impossibile cancellare la prenotazione. Verifica la connessione a Firebase.');
-    }
+    getCurrentUserOrThrow();
+    return request(`/bookings/${encodeURIComponent(bookingId)}`, {
+      method: 'DELETE',
+    });
   },
 };
+
+export const mockBookingService = bookingService;

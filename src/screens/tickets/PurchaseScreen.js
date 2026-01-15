@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -6,323 +6,203 @@ import {
   StyleSheet,
   TouchableOpacity,
   Alert,
-  Platform,
 } from 'react-native';
-import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
-import { useDispatch, useSelector } from 'react-redux';
-import { addBooking } from '../../store/slices/bookingSlice';
-import { bookingService } from '../../services/bookingService';
-import { mockPaymentService } from '../../services/paymentService';
-import * as AppleAuthentication from 'expo-apple-authentication';
-import Input from '../../components/ui/Input';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import Button from '../../components/ui/Button';
+import { createPaymentAttempt, getPaymentStatus } from '../../services/paymentsApi';
+import { bookingService } from '../../services/bookingService';
+import { useSelector } from 'react-redux';
 
 const PurchaseScreen = ({ route, navigation }) => {
   const { item, selectedDate, selectedTime, menuItems } = route.params;
   const [loading, setLoading] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState('credit_card');
-  const [cardData, setCardData] = useState({
-    cardName: '',
-    cardNumber: '',
-    expiryDate: '',
-    cvv: '',
-  });
-  const [errors, setErrors] = useState({});
-  const [applePayAvailable, setApplePayAvailable] = useState(false);
-  const [googlePayAvailable, setGooglePayAvailable] = useState(false);
-  const { t } = useTranslation();
-  const dispatch = useDispatch();
-  const { paymentMethods: savedPaymentMethods } = useSelector(state => state.payments);
+  const [paymentMethod, setPaymentMethod] = useState('pagopa');
+  const [paymentStatusText, setPaymentStatusText] = useState('');
+  const pollingRef = useRef(false);
+  const resultNotifiedRef = useRef(false);
+  const metadataRef = useRef(null);
+  const user = useSelector(state => state.auth.user);
 
   const totalAmount = menuItems
     ? menuItems.reduce((total, item) => total + item.price, 0)
     : item.price;
 
-  // Check payment methods availability
-  useEffect(() => {
-    checkPaymentMethodsAvailability();
-  }, []);
-
-  const checkPaymentMethodsAvailability = async () => {
-    // Check Apple Pay availability
-    if (Platform.OS === 'ios') {
-      try {
-        const isAvailable = await AppleAuthentication.isAvailableAsync();
-        setApplePayAvailable(isAvailable);
-      } catch (error) {
-        console.log('Apple Pay not available:', error);
-        setApplePayAvailable(false);
-      }
-    }
-
-    // Check Google Pay availability (Android)
-    if (Platform.OS === 'android') {
-      // In a real app, you would check Google Pay availability here
-      // For now, we'll simulate it as available on Android
-      setGooglePayAvailable(true);
-    }
-  };
-
   // Payment methods configuration
   const getPaymentMethods = () => {
-    const baseMethods = [
+    return [
       {
-        id: 'paypal',
-        name: 'PayPal',
-        icon: 'logo-paypal',
-        type: 'paypal',
-        color: '#003087',
+        id: 'pagopa',
+        name: 'pagoPA',
+        icon: 'link-outline',
+        type: 'pagopa',
+        color: '#0072CE',
       },
     ];
-
-    // Add platform-specific payment methods
-    if (Platform.OS === 'ios' && applePayAvailable) {
-      baseMethods.unshift({
-        id: 'apple_pay',
-        name: 'Apple Pay',
-        icon: 'logo-apple',
-        type: 'apple_pay',
-        color: '#000',
-      });
-    }
-
-    if (Platform.OS === 'android' && googlePayAvailable) {
-      baseMethods.unshift({
-        id: 'google_pay',
-        name: 'Google Pay',
-        icon: 'logo-google',
-        type: 'google_pay',
-        color: '#4285F4',
-      });
-    }
-
-    // Add saved payment methods
-    const savedMethods = savedPaymentMethods.map(method => ({
-      id: `saved_${method.id}`,
-      name: method.cardName ? `${method.cardName} •••• ${method.lastFour}` : `Carta •••• ${method.lastFour}`,
-      icon: 'card',
-      type: 'saved',
-      color: '#557129',
-      data: method,
-    }));
-
-    return [...savedMethods, ...baseMethods];
   };
 
   const paymentMethods = getPaymentMethods();
 
-  const validateForm = () => {
-    const newErrors = {};
 
-    if (paymentMethod === 'credit_card') {
-      if (!cardData.cardName) newErrors.cardName = 'Nome obbligatorio';
-      if (!cardData.cardNumber) newErrors.cardNumber = 'Numero carta obbligatorio';
-      if (!cardData.expiryDate) newErrors.expiryDate = 'Data scadenza obbligatoria';
-      if (!cardData.cvv) newErrors.cvv = 'CVV obbligatorio';
+  const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-      if (cardData.cardNumber && cardData.cardNumber.replace(/\s/g, '').length < 13) {
-        newErrors.cardNumber = 'Numero carta non valido';
-      }
-
-      if (cardData.cvv && cardData.cvv.length < 3) {
-        newErrors.cvv = 'CVV non valido';
-      }
+  const pollPaymentStatus = useCallback(async (attemptId) => {
+    if (pollingRef.current) {
+      return false;
     }
+    pollingRef.current = true;
+    setPaymentStatusText('Verifico pagamento...');
+    console.log('[pagopa] polling status for', attemptId);
 
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
+    const timeoutMs = 90 * 1000;
+    const intervalMs = 3000;
+    const startTime = Date.now();
 
-  const simulatePlatformPayment = async (platform) => {
-    return new Promise((resolve, reject) => {
-      // Simula il processo di pagamento platform-specific
-      setTimeout(() => {
-        const random = Math.random();
-        
-        if (random < 0.8) {
-          // 80% successo
-          resolve({
-            success: true,
-            transactionId: `${platform}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-            token: `mock_${platform}_token`,
-            platform: platform,
-          });
-        } else if (random < 0.9) {
-          // 10% fallimento
-          reject(new Error(`Pagamento ${platform} fallito - Riprova`));
-        } else {
-          // 10% annullamento
-          reject(new Error(`Pagamento ${platform} annullato`));
-        }
-      }, 2000);
-    });
-  };
-
-  const handlePlatformPayment = async (platform) => {
-    setLoading(true);
-    
     try {
-      // In sviluppo, mostra dialogo di simulazione
-      if (__DEV__) {
-        const userChoice = await new Promise((resolve) => {
-          Alert.alert(
-            `Simulazione ${platform}`,
-            `Scegli lo scenario per ${platform}:`,
-            [
-              { 
-                text: '✅ Successo', 
-                onPress: () => resolve('success') 
-              },
-              { 
-                text: '❌ Fallimento', 
-                onPress: () => resolve('failure') 
-              },
-              { 
-                text: '⏹️ Annulla', 
-                style: 'cancel', 
-                onPress: () => resolve('cancel') 
-              },
-            ]
-          );
-        });
+      while (Date.now() - startTime < timeoutMs) {
+        try {
+          const result = await getPaymentStatus(attemptId);
+          const status = String(result.status || '').toUpperCase();
+          console.log('[pagopa] status', status, result.updatedAt);
 
-        if (userChoice === 'cancel') {
-          setLoading(false);
-          return;
-        }
-
-        if (userChoice === 'failure') {
-          throw new Error(`Pagamento ${platform} simulato fallito`);
-        }
-      }
-
-      // Processa il pagamento platform-specific
-      const paymentResult = await simulatePlatformPayment(platform);
-      
-      // Crea la prenotazione
-      await completeBooking(paymentResult, platform);
-
-    } catch (error) {
-      console.error(`${platform} error:`, error);
-      handlePaymentError(error, platform);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleStandardPurchase = async () => {
-    if (!validateForm()) {
-      Alert.alert('Errore', 'Controlla i dati inseriti');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const paymentResult = await mockPaymentService.processPayment({
-        amount: totalAmount,
-        method: paymentMethod,
-        ...(paymentMethod === 'credit_card' && { cardData }),
-      });
-
-      await completeBooking(paymentResult, paymentMethod);
-
-    } catch (error) {
-      console.error('Purchase error:', error);
-      Alert.alert('Errore', error.message || 'Errore durante l\'acquisto');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const completeBooking = async (paymentResult, method) => {
-    const bookingData = {
-      serviceId: item.id,
-      serviceName: item.name,
-      serviceType: item.type,
-      date: selectedDate,
-      time: selectedTime,
-      price: totalAmount,
-      ...(menuItems && { menuItems }),
-      paymentId: paymentResult.transactionId,
-      paymentMethod: method,
-      paymentPlatform: paymentResult.platform || method,
-    };
-
-    const bookingResult = await bookingService.createBooking(bookingData);
-    dispatch(addBooking(bookingResult.booking));
-
-    const methodName = getPaymentMethodName(method);
-    Alert.alert(
-      'Acquisto Completato!',
-      `Il tuo ${item.type === 'restaurant' ? 'tavolo' : 'biglietto'} per ${item.name} è stato confermato con ${methodName}!\nImporto: ${totalAmount}€`,
-      [
-        {
-          text: 'OK',
-          onPress: () => navigation.navigate('MainTabs', { screen: 'Prenotazioni' }),
-        },
-      ]
-    );
-  };
-
-  const getPaymentMethodName = (method) => {
-    const names = {
-      'apple_pay': 'Apple Pay',
-      'google_pay': 'Google Pay',
-      'credit_card': 'Carta di Credito',
-      'paypal': 'PayPal',
-      'saved': 'Carta Salvata',
-    };
-    return names[method] || method;
-  };
-
-  const handlePaymentError = (error, platform) => {
-    const platformName = getPaymentMethodName(platform);
-    
-    if (error.message.includes('annullato')) {
-      Alert.alert('Annullato', `Pagamento ${platformName} annullato`);
-    } else {
-      Alert.alert(
-        `Errore ${platformName}`,
-        error.message || `Si è verificato un errore durante il pagamento ${platformName}`,
-        [
-          { text: 'OK' },
-          {
-            text: 'Usa altro metodo',
-            onPress: () => setPaymentMethod('credit_card')
+          if (status === 'PAID') {
+            setPaymentStatusText('Pagamento confermato');
+            if (!resultNotifiedRef.current) {
+              resultNotifiedRef.current = true;
+              if (user?.id && metadataRef.current) {
+                try {
+                  await bookingService.createBooking(
+                    {
+                      attemptId,
+                      serviceId: metadataRef.current.serviceId,
+                      serviceName: metadataRef.current.serviceName,
+                      serviceType: metadataRef.current.serviceType,
+                      date: metadataRef.current.date,
+                      time: metadataRef.current.time,
+                      price: metadataRef.current.price,
+                      status: 'confirmed',
+                    },
+                    user
+                  );
+                } catch (error) {
+                  console.warn('[pagopa] booking create failed', error.message);
+                }
+              }
+              Alert.alert('Pagamento confermato', 'Pagamento completato con successo.', [
+                {
+                  text: 'OK',
+                  onPress: () => navigation.navigate('MainTabs', { screen: 'Prenotazioni' }),
+                },
+              ]);
+            }
+            return true;
           }
-        ]
-      );
+
+          if (['FAILED', 'EXPIRED', 'CANCELED'].includes(status)) {
+            setPaymentStatusText('Pagamento non confermato / scaduto / annullato');
+            if (!resultNotifiedRef.current) {
+              resultNotifiedRef.current = true;
+              Alert.alert(
+                'Pagamento non confermato',
+                'Pagamento fallito, scaduto o annullato.'
+              );
+            }
+            return false;
+          }
+        } catch (error) {
+          console.warn('[pagopa] status check failed', error.message);
+        }
+
+        await delay(intervalMs);
+      }
+    } finally {
+      pollingRef.current = false;
     }
+
+    setPaymentStatusText('Pagamento non confermato / scaduto / annullato');
+    return false;
+  }, [navigation]);
+
+  const startPagoPaPayment = useCallback(async () => {
+    setLoading(true);
+    try {
+      const noticeId = item.noticeId || item.id || item.name || 'notice';
+      const returnUrlBase = Linking.createURL('payment-return');
+      const metadata = {
+        userId: user?.id,
+        serviceId: item.id || noticeId,
+        serviceName: item.name || 'Servizio',
+        serviceType: item.type || item.category || 'service',
+        date: selectedDate || new Date().toISOString(),
+        time: selectedTime || '00:00',
+        price: totalAmount,
+      };
+      metadataRef.current = metadata;
+
+      const attempt = await createPaymentAttempt(
+        totalAmount,
+        noticeId,
+        user?.id,
+        returnUrlBase,
+        metadata
+      );
+
+      console.log('[pagopa] created attempt', attempt.attemptId);
+      setPaymentStatusText('In attesa di conferma...');
+      const result = await WebBrowser.openAuthSessionAsync(
+        attempt.checkoutUrl,
+        returnUrlBase
+      );
+      if (result.type === 'success' && result.url) {
+        await handlePaymentReturnUrl(result.url);
+      } else if (result.type === 'cancel') {
+        console.log('[pagopa] checkout canceled by user');
+      }
+    } catch (error) {
+      console.error('PagoPA error:', error);
+      Alert.alert('Errore', 'Impossibile avviare il pagamento pagoPA');
+    } finally {
+      setLoading(false);
+    }
+  }, [item, totalAmount]);
+
+  const handlePaymentReturnUrl = useCallback(
+    async (url) => {
+      const parsed = Linking.parse(url);
+      if (!parsed?.path || !parsed.path.includes('payment-return')) {
+        return;
+      }
+      const attemptId = parsed?.queryParams?.attemptId;
+      if (!attemptId) {
+        return;
+      }
+      await pollPaymentStatus(attemptId);
+    },
+    [pollPaymentStatus]
+  );
+
+  useEffect(() => {
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      handlePaymentReturnUrl(url);
+    });
+
+    Linking.getInitialURL().then(url => {
+      if (url) {
+        handlePaymentReturnUrl(url);
+      }
+    });
+
+    return () => subscription.remove();
+  }, [handlePaymentReturnUrl]);
+
+  const handlePagoPA = async () => {
+    await startPagoPaPayment();
   };
+
 
   const handlePurchase = () => {
-    if (paymentMethod === 'apple_pay' || paymentMethod === 'google_pay') {
-      handlePlatformPayment(paymentMethod);
-    } else {
-      handleStandardPurchase();
-    }
-  };
-
-  const formatCardNumber = (text) => {
-    const cleaned = text.replace(/\s/g, '');
-    const matches = cleaned.match(/\d{4,16}/g);
-    const match = matches ? matches[0] : '';
-    const parts = [];
-
-    for (let i = 0, len = match.length; i < len; i += 4) {
-      parts.push(match.substring(i, i + 4));
-    }
-
-    return parts.length ? parts.join(' ') : text;
-  };
-
-  const formatExpiryDate = (text) => {
-    const cleaned = text.replace(/\D/g, '');
-    if (cleaned.length >= 2) {
-      return cleaned.slice(0, 2) + '/' + cleaned.slice(2, 4);
-    }
-    return cleaned;
+    handlePagoPA();
   };
 
   const getButtonTitle = () => {
@@ -338,14 +218,11 @@ const PurchaseScreen = ({ route, navigation }) => {
   };
 
   const isPlatformPayment = () => {
-    return paymentMethod === 'apple_pay' || paymentMethod === 'google_pay';
+    return paymentMethod === 'pagopa';
   };
 
-  const isPayPalPayment = () => {
-    return paymentMethod === 'paypal';
-  }
-
   return (
+    
     <ScrollView style={styles.container}>
       {/* Back Arrow */}
       <View style={styles.backArrowContainer}>
@@ -427,65 +304,6 @@ const PurchaseScreen = ({ route, navigation }) => {
           ))}
         </View>
       </View>
-
-      {/* Card Details */}
-      {paymentMethod === 'credit_card' && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Dettagli Carta</Text>
-          <Input
-            label="Nome sulla carta"
-            value={cardData.cardName}
-            onChangeText={(text) => setCardData(prev => ({ ...prev, cardName: text }))}
-            placeholder="MARIO ROSSI"
-            error={errors.cardName}
-            autoCapitalize="words"
-          />
-          <Input
-            label="Numero carta"
-            value={cardData.cardNumber}
-            onChangeText={(text) => setCardData(prev => ({ 
-              ...prev, 
-              cardNumber: formatCardNumber(text) 
-            }))}
-            placeholder="1234 5678 9012 3456"
-            keyboardType="numeric"
-            maxLength={19}
-            error={errors.cardNumber}
-          />
-          <View style={styles.row}>
-            <View style={styles.halfInput}>
-              <Input
-                label="Scadenza"
-                value={cardData.expiryDate}
-                onChangeText={(text) => setCardData(prev => ({ 
-                  ...prev, 
-                  expiryDate: formatExpiryDate(text) 
-                }))}
-                placeholder="MM/AA"
-                keyboardType="numeric"
-                maxLength={5}
-                error={errors.expiryDate}
-              />
-            </View>
-            <View style={styles.halfInput}>
-              <Input
-                label="CVV"
-                value={cardData.cvv}
-                onChangeText={(text) => setCardData(prev => ({ 
-                  ...prev, 
-                  cvv: text.replace(/\D/g, '') 
-                }))}
-                placeholder="123"
-                keyboardType="numeric"
-                maxLength={3}
-                secureTextEntry
-                error={errors.cvv}
-              />
-            </View>
-          </View>
-        </View>
-      )}
-
       {/* Security Badge */}
       <View style={styles.securitySection}>
         <Ionicons name="lock-closed" size={20} color="#4CAF50" />
@@ -502,10 +320,13 @@ const PurchaseScreen = ({ route, navigation }) => {
           style={[
             styles.purchaseButton,
             isPlatformPayment() && styles.platformPaymentButton,
-            isPayPalPayment() && styles.paypalPaymentButton,
           ]}
           icon={isPlatformPayment() ? getPaymentMethodIcon(paymentMethod) : null}
         />
+
+        {!!paymentStatusText && (
+          <Text style={styles.paymentStatusText}>{paymentStatusText}</Text>
+        )}
         
         <Text style={styles.termsText}>
           Cliccando su "Conferma Acquisto" accetti i nostri {' '}
@@ -685,29 +506,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  halfInput: {
-    width: '48%',
-  },
-  platformNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f0f9ff',
-    padding: 12,
-    borderRadius: 8,
-    marginTop: 8,
-    borderLeftWidth: 3,
-    borderLeftColor: '#557129',
-  },
-  platformNoticeText: {
-    fontSize: 12,
-    color: '#557129',
-    marginLeft: 8,
-    flex: 1,
-  },
   securitySection: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -734,10 +532,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   platformPaymentButton: {
-    backgroundColor: '#000',
-  },
-  paypalPaymentButton: {
-    backgroundColor: '#003087',
+    backgroundColor: '#0072CE',
   },
   termsText: {
     fontSize: 12,
@@ -749,6 +544,34 @@ const styles = StyleSheet.create({
     color: '#2E714A1',
     fontWeight: '500',
   },
+  paymentStatusText: {
+    textAlign: 'center',
+    color: '#2E714A',
+    marginBottom: 8,
+  },
 });
 
 export default PurchaseScreen;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

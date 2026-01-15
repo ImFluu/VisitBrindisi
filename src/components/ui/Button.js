@@ -66,8 +66,8 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
   },
   disabled: {
-    backgroundColor: '#ccc',
-    borderColor: '#ccc',
+    backgroundColor: '#6f7c6c',
+    borderColor: '#6f7c6c',
   },
   text: {
     fontSize: 16,

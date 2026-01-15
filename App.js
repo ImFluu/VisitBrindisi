@@ -44,12 +44,13 @@ export default function App() {
 
     const unsubscribe = firebaseAuthService.onAuthStateChange(user => {
       if (user) {
+        const displayParts = (user.displayName || '').split(' ');
         const userData = {
-          id: user.uid,
+          id: user.uid || user.id,
           email: user.email,
-          name: user.displayName?.split(' ')[0] || '',
-          surname: user.displayName?.split(' ')[1] || '',
-          language: 'it',
+          name: user.name ?? displayParts[0] ?? '',
+          surname: user.surname ?? displayParts[1] ?? '',
+          language: user.language || 'it',
         };
         store.dispatch(loginSuccess(userData));
       } else {

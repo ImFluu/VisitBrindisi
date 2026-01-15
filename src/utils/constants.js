@@ -1,6 +1,6 @@
 export const LANGUAGES = {
   IT: 'it',
-  DE: 'de', 
+  DE: 'de',
   FR: 'fr',
   ES: 'es',
   EN: 'en',
@@ -21,7 +21,7 @@ export const PAYMENT_METHODS = {
   BANCOMAT_PAY: 'bancomat_pay',
 };
 
-export const PAYMENT_COST = 8; // €
+export const PAYMENT_COST = 8; // ƒ'ª
 
 export const API_ENDPOINTS = {
   // Auth
@@ -29,23 +29,23 @@ export const API_ENDPOINTS = {
   REGISTER: '/auth/register',
   FORGOT_PASSWORD: '/auth/forgot-password',
   RESET_PASSWORD: '/auth/reset-password',
-  
+
   // User
   PROFILE: '/user/profile',
   UPDATE_PROFILE: '/user/update',
   CHANGE_PASSWORD: '/user/change-password',
-  
+
   // Services
   ATTRACTIONS: '/attractions',
   RESTAURANTS: '/restaurants',
   BNB: '/bnb',
   SERVICES: '/services',
-  
+
   // Bookings
   BOOKINGS: '/bookings',
   CREATE_BOOKING: '/bookings/create',
   CANCEL_BOOKING: '/bookings/cancel',
-  
+
   // Payments
   PAYMENTS: '/payments',
   PAYMENT_METHODS: '/payments/methods',
@@ -153,53 +153,55 @@ export const MOCK_DATA = {
   // ],
 };
 
+export const VIDEO_BASE_URL = 'https://www.avalonexperience.com/visit-brindisi-videos';
+
 export const VIDEO_POINTS = [
   {
     id: 1,
     title: 'La Strada dei Sussurri',
     description: 'Ingresso storico con vista sulla valle.',
-    video: require('../../assets/video/strada-sussurri.mp4'),
+    video: { uri: `${VIDEO_BASE_URL}/strada-sussuri.mp4` },
   },
   {
     id: 2,
     title: 'Anfiteatro',
     description: 'Antica scalinata che conduce al centro.',
-    video: require('../../assets/video/strada-sussurri.mp4'),
+    video: { uri: `${VIDEO_BASE_URL}/anfiteatro.mp4` },
   },
   {
     id: 3,
     title: 'Convivio',
     description: 'Piccola piazza dove si raccontano leggende locali.',
-    video: require('../../assets/video/strada-sussurri.mp4'),
+    video: { uri: `${VIDEO_BASE_URL}/convivio.mp4` },
   },
   {
     id: 4,
     title: 'Mangiatoia',
     description: 'Panorama sul castello e sulle colline circostanti.',
-    video: require('../../assets/video/strada-sussurri.mp4'),
+    video: { uri: `${VIDEO_BASE_URL}/mangiatoia.mp4` },
   },
   {
     id: 5,
     title: 'La Porta del Castello',
-    description: 'Sorgente d’acqua fresca nel cuore del borgo.',
-    video: require('../../assets/video/strada-sussurri.mp4'),
+    description: "Sorgente d'acqua fresca nel cuore del borgo.",
+    video: { uri: `${VIDEO_BASE_URL}/porta-castello.mp4` },
   },
   {
     id: 6,
     title: 'Sala Fittipaldi',
     description: 'Cortile interno silenzioso e suggestivo.',
-    video: require('../../assets/video/strada-sussurri.mp4'),
+    video: { uri: `${VIDEO_BASE_URL}/sala-fittipaldi.mp4` },
   },
   {
     id: 7,
     title: 'La Torre',
     description: 'Stradina dove si affacciavano le botteghe artigiane.',
-    video: require('../../assets/video/strada-sussurri.mp4'),
+    video: { uri: `${VIDEO_BASE_URL}/torre.mp4` },
   },
   {
     id: 8,
     title: 'Il Ballatoio',
     description: 'Spazio verde illuminato da torce al calar del sole.',
-    video: require('../../assets/video/strada-sussurri.mp4'),
+    video: { uri: `${VIDEO_BASE_URL}/ballatoio.mp4` },
   },
 ];

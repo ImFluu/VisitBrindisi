@@ -1,19 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  RefreshControl,
-  Alert,
-  Animated,
-  Easing,
-} from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, Alert, Animated, Easing, Platform} from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio, Video, ResizeMode } from 'expo-av';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   fetchBookingsStart,
   fetchBookingsSuccess,
@@ -109,25 +100,35 @@ const TicketsScreen = ({ navigation }) => {
   const [filterType, setFilterType] = useState('all');
   const dispatch = useDispatch();
   const { bookings } = useSelector(state => state.bookings);
+  const user = useSelector(state => state.auth.user);
   const filterAnim = useRef(new Animated.Value(0)).current;
-  const [filterButtonWidths, setFilterButtonWidths] = useState([0, 0, 0, 0]);
+  const FILTER_GAP = 12;
+  const fallbackLayouts = [
+    { width: 78, x: 0 },
+    { width: 78, x: 78 + FILTER_GAP },
+    { width: 92, x: 78 + FILTER_GAP + 78 + FILTER_GAP },
+    {
+      width: 100,
+      x: 78 + FILTER_GAP + 78 + FILTER_GAP + 92 + FILTER_GAP
+    },
+  ];
+  const [filterLayouts, setFilterLayouts] = useState(fallbackLayouts);
 
   const { t } = useTranslation();
   const { registerElement } = useTutorial();
   const ticketsTabRef = useRef(null);
 
   useEffect(() => {
-    loadBookings();
     registerElement('ticketsTab', ticketsTabRef);
   }, []);
 
 
-  const loadBookings = async () => {
+  const loadBookings = useCallback(async () => {
     setRefreshing(true);
     dispatch(fetchBookingsStart());
 
     try {
-      const result = await bookingService.getBookings();
+      const result = await bookingService.getBookings(user);
       dispatch(fetchBookingsSuccess(result));
     } catch (error) {
       dispatch(fetchBookingsFailure(error.message));
@@ -135,7 +136,13 @@ const TicketsScreen = ({ navigation }) => {
     } finally {
       setRefreshing(false);
     }
-  };
+  }, [dispatch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadBookings();
+    }, [loadBookings])
+  );
 
   const getFilterIndex = (type) => {
     if (type === 'all') return 0;
@@ -255,6 +262,9 @@ const TicketsScreen = ({ navigation }) => {
     });
   };
 
+  const sliderWidths = filterLayouts.map((layout, index) => layout?.width || fallbackLayouts[index].width);
+  const sliderPositions = filterLayouts.map((layout, index) => layout?.x || fallbackLayouts[index].x);
+
   return (
     <View style={styles.container}>
       {/* Filter Tabs */}
@@ -266,17 +276,12 @@ const TicketsScreen = ({ navigation }) => {
               {
                 width: filterAnim.interpolate({
                   inputRange: [0, 1, 2, 3],
-                  outputRange: filterButtonWidths
+                  outputRange: sliderWidths
                 }),
                 transform: [{
                   translateX: filterAnim.interpolate({
                     inputRange: [0, 1, 2, 3],
-                    outputRange: [
-                      0,
-                      filterButtonWidths[0] + 8,
-                      filterButtonWidths[0] + 8 + filterButtonWidths[1] + 8,
-                      filterButtonWidths[0] + 8 + filterButtonWidths[1] + 8 + filterButtonWidths[2] + 8
-                    ]
+                    outputRange: sliderPositions
                   })
                 }]
               }
@@ -296,7 +301,12 @@ const TicketsScreen = ({ navigation }) => {
             }}
             onLayout={(e) => {
               const w = e.nativeEvent.layout.width;
-              setFilterButtonWidths(prev => [w, prev[1], prev[2], prev[3]]);
+              const x = e.nativeEvent.layout.x;
+              setFilterLayouts(prev => {
+                const next = [...prev];
+                next[0] = { width: w, x };
+                return next;
+              });
             }}
           >
             <Text style={filterType === 'all' ? styles.filterActiveText : styles.filterText}>
@@ -317,7 +327,12 @@ const TicketsScreen = ({ navigation }) => {
             }}
             onLayout={(e) => {
               const w = e.nativeEvent.layout.width;
-              setFilterButtonWidths(prev => [prev[0], w, prev[2], prev[3]]);
+              const x = e.nativeEvent.layout.x;
+              setFilterLayouts(prev => {
+                const next = [...prev];
+                next[1] = { width: w, x };
+                return next;
+              });
             }}
           >
             <Text style={filterType === 'confirmed' ? styles.filterActiveText : styles.filterText}>
@@ -338,7 +353,12 @@ const TicketsScreen = ({ navigation }) => {
             }}
             onLayout={(e) => {
               const w = e.nativeEvent.layout.width;
-              setFilterButtonWidths(prev => [prev[0], prev[1], w, prev[3]]);
+              const x = e.nativeEvent.layout.x;
+              setFilterLayouts(prev => {
+                const next = [...prev];
+                next[2] = { width: w, x };
+                return next;
+              });
             }}
           >
             <Text style={filterType === 'used' ? styles.filterActiveText : styles.filterText}>
@@ -359,7 +379,12 @@ const TicketsScreen = ({ navigation }) => {
             }}
             onLayout={(e) => {
               const w = e.nativeEvent.layout.width;
-              setFilterButtonWidths(prev => [prev[0], prev[1], prev[2], w]);
+              const x = e.nativeEvent.layout.x;
+              setFilterLayouts(prev => {
+                const next = [...prev];
+                next[3] = { width: w, x };
+                return next;
+              });
             }}
           >
             <Text style={filterType === 'cancelled' ? styles.filterActiveText : styles.filterText}>
@@ -420,25 +445,17 @@ const TicketsScreen = ({ navigation }) => {
                   <Ionicons name="time" size={16} color="#fff" />
                   <Text style={styles.detailText}>{booking.time}</Text>
                 </View>
-                <View style={styles.detailItem}>
-                  <Ionicons name="person" size={16} color="#fff" />
-                  <Text style={styles.detailText}>{t('onePerson')}</Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Ionicons name="cash" size={16} color="#fff" />
-                  <Text style={styles.detailText}>{booking.price}€</Text>
-                </View>
               </View>
 
               {/* Video Player */}
-              {booking.status === 'confirmed' && (
+              {/* {booking.status === 'confirmed' && (
                 <TicketVideoPlayer
                   source={require('../../../assets/video/strada-sussurri.mp4')}
                   // label={t('qrCode', {
                   //   defaultValue: 'Tocca l’icona per avviare il video del ticket'
                   // })}
                 />
-              )}
+              )} */}
 
               {/* Ticket Actions */}
               <View style={styles.ticketActions}>
@@ -485,14 +502,18 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
+    paddingHorizontal: 16,
     zIndex: 999,
     elevation: 999,
   },
   filtersInner: {
     flexDirection: 'row',
-    backgroundColor: '#1c4320a8',
-    padding: 8,
-    borderRadius: 24,
+    alignItems: 'center',
+    backgroundColor: '#557129ad',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 26,
+    minHeight: 52,
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowOffset: { width: 0, height: 2 },
@@ -501,9 +522,9 @@ const styles = StyleSheet.create({
   },
   filterButton: {
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    marginHorizontal: 4,
+    paddingVertical: 10,
+    borderRadius: 22,
+    marginHorizontal: 6,
   },
   filterText: {
     color: '#fff',
@@ -519,16 +540,16 @@ const styles = StyleSheet.create({
   },
   filterSlider: {
     position: 'absolute',
-    top: 4,
-    left: 12,
+    top: 6,
+    left: 0,
     height: 40,
-    backgroundColor: '#557129',
+    backgroundColor: lightTheme.colors.primary,
     borderRadius: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    elevation: 4,
+    // shadowColor: '#000',
+    // shadowOpacity: 0.15,
+    // shadowOffset: { width: 0, height: 2 },
+    // shadowRadius: 4,
+    // elevation: 6,
   },
   scrollView: {
     flex: 1,
@@ -543,11 +564,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 15,
     marginBottom: 15,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 3,
     position: 'relative',
   },
   deleteButton: {

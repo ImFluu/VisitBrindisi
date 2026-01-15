@@ -1,5 +1,5 @@
 {
-  "name": "visit-brindisi-montagna",
+  "name": "visit-brindisi",
   "version": "1.0.0",
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
@@ -26,13 +26,14 @@
     "expo-auth-session": "^7.0.8",
     "expo-av": "~16.0.7",
     "expo-constants": "~18.0.9",
-    "expo-facebook": "^9.1.0",
+    "expo-crypto": "~15.0.8",
     "expo-file-system": "~19.0.17",
     "expo-font": "~14.0.9",
     "expo-linear-gradient": "^15.0.7",
     "expo-localization": "~17.0.7",
     "expo-location": "^19.0.7",
     "expo-status-bar": "~3.0.8",
+    "expo-web-browser": "^15.0.10",
     "firebase": "^12.3.0",
     "i18next": "^22.0.0",
     "intl-pluralrules": "^2.0.1",

@@ -13,10 +13,8 @@ import {
   Linking,
   Platform,
   Modal,
-  Button,
 } from 'react-native';
 import { useSelector } from 'react-redux';
-import Card from '../../components/ui/Card';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio, Video, ResizeMode } from 'expo-av';
@@ -31,6 +29,96 @@ import { VIDEO_POINTS, MOCK_DATA } from '../../utils/constants';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
+const TicketVideoPlayer = ({
+  source,
+  label,
+  description,
+  overlayStyle,
+  labelStyle,
+  descriptionStyle,
+  hidePreview,
+  containerStyle,
+}) => {
+  const videoRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const IOS_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX ?? 1;
+  const ANDROID_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX ?? 1;
+
+  useEffect(() => {
+    Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      staysActiveInBackground: false,
+      playsInSilentModeIOS: true,
+      shouldDuckAndroid: false,
+      playThroughEarpieceAndroid: false,
+      interruptionModeIOS: IOS_INTERRUPTION_MODE,
+      interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
+    }).catch(() => { });
+  }, []);
+
+  const togglePlay = async () => {
+    try {
+      if (!videoRef.current) return;
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: false,
+        staysActiveInBackground: false,
+        playsInSilentModeIOS: true,
+        shouldDuckAndroid: false,
+        playThroughEarpieceAndroid: false,
+        interruptionModeIOS: IOS_INTERRUPTION_MODE,
+        interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
+      });
+      await videoRef.current.setStatusAsync({
+        shouldPlay: true,
+        isMuted: false,
+        volume: 1.0,
+        rate: 1.0,
+        positionMillis: 0,
+      });
+      await videoRef.current.playAsync();
+      await videoRef.current.presentFullscreenPlayer();
+      setIsPlaying(true);
+    } catch (error) {
+      console.log('Ticket video error:', error);
+      Alert.alert('Errore', 'Impossibile avviare il video del ticket.');
+    }
+  };
+
+  return (
+    <TouchableOpacity style={[styles.videoSection, containerStyle]} onPress={togglePlay}>
+      <Video
+        ref={videoRef}
+        source={source}
+        style={[styles.videoPlayer, hidePreview && styles.hiddenVideo]}
+        resizeMode={ResizeMode.CONTAIN}
+        useNativeControls
+        isMuted={false}
+        volume={1.0}
+        onLoad={() => {
+          videoRef.current?.setStatusAsync({ isMuted: false, volume: 1.0 });
+        }}
+        onError={() => {
+          Alert.alert('Errore', 'Non \u00e8 stato possibile riprodurre il video.');
+        }}
+        onPlaybackStatusUpdate={(status) => setIsPlaying(status.isPlaying)}
+      />
+      <View style={[styles.videoOverlay, overlayStyle]}>
+        <Ionicons
+          name={isPlaying ? 'pause-circle' : 'play-circle'}
+          size={42}
+          color="#6B7C4A"
+        />
+        <Text style={[styles.qrText, labelStyle]}>{label}</Text>
+        {description ? (
+          <Text style={[styles.videoCardDesc, descriptionStyle]}>
+            {description}
+          </Text>
+        ) : null}
+      </View>
+    </TouchableOpacity>
+  );
+};
+
 const MapScreen = ({ navigation }) => {
   const route = useRoute();
   const { type, fromTickets, selectedLocationId, autoNavigate, showVideos } = route.params || {};
@@ -38,8 +126,9 @@ const MapScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const offsetAnim = useRef(new Animated.Value(0)).current;
   const toggleAnim = useRef(new Animated.Value(0)).current;
-  const filterAnim = useRef(new Animated.Value(0)).current;
-  const sliderAnim = useRef(new Animated.Value(0)).current;
+  // Filters disabilitati: animazioni commentate
+  // const filterAnim = useRef(new Animated.Value(0)).current;
+  // const sliderAnim = useRef(new Animated.Value(0)).current;
   const mapRef = useRef(null);
   const toggleButtonRef = useRef(null);
   const listButtonRef = useRef(null);
@@ -71,8 +160,8 @@ const MapScreen = ({ navigation }) => {
     }
   }, [registerElement, viewMode]);
   const TOGGLE_HEIGHT = 48;
-  const DROPDOWN_HEIGHT = 56;
-  const SHOW_FILTERS = false; // Set to true to show filters
+  // const DROPDOWN_HEIGHT = 56;
+  const SHOW_FILTERS = false; // Filtri disabilitati in list view (solo video)
 
   const normalizeLocation = (item, fallbackType) => ({
     id: item.id,
@@ -110,12 +199,12 @@ const MapScreen = ({ navigation }) => {
 
   const [currentLocation, setCurrentLocation] = useState(null);
   const [filterType, setFilterType] = useState(type || 'all');
-  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  // const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [viewMode, setViewMode] = useState(fromTickets ? 'list' : 'map');
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
-  const [dropdownHeight, setDropdownHeight] = useState(DROPDOWN_HEIGHT);
-  const [filterButtonWidths, setFilterButtonWidths] = useState([0, 0, 0, 0]);
+  // const [dropdownHeight, setDropdownHeight] = useState(DROPDOWN_HEIGHT);
+  // const [filterButtonWidths, setFilterButtonWidths] = useState([0, 0, 0, 0]);
   const [currentRegion, setCurrentRegion] = useState(getInitialRegion());
   const [isNavigating, setIsNavigating] = useState(false);
   const [destination, setDestination] = useState(null);
@@ -129,106 +218,14 @@ const MapScreen = ({ navigation }) => {
   const [requestingLocation, setRequestingLocation] = useState(false);
   const [showVideoPoints, setShowVideoPoints] = useState(!!showVideos);
 
-  const VideoPointCard = ({ item }) => {
-    const videoRef = useRef(null);
-    const [isPlaying, setIsPlaying] = useState(false);
-    const [isLoaded, setIsLoaded] = useState(false);
-    const [showVideo, setShowVideo] = useState(false);
-    const IOS_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX ?? 1;
-    const ANDROID_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX ?? 1;
-
-    const ensureAudio = async () => {
-      try {
-        await Audio.setAudioModeAsync({
-          allowsRecordingIOS: false,
-          staysActiveInBackground: false,
-          playsInSilentModeIOS: true,
-          shouldDuckAndroid: false,
-          playThroughEarpieceAndroid: false,
-          interruptionModeIOS: IOS_INTERRUPTION_MODE,
-          interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
-        });
-      } catch (error) {
-        // ignore
-      }
-    };
-
-    const handlePlay = async () => {
-      try {
-        if (!videoRef.current) return;
-        await ensureAudio();
-        const status = await videoRef.current.getStatusAsync();
-        if (!status.isLoaded) {
-          await videoRef.current.loadAsync(
-            item.video,
-            { shouldPlay: true, isMuted: false, volume: 1.0, rate: 1.0, positionMillis: 0 },
-            true
-          );
-        } else {
-          await videoRef.current.playFromPositionAsync(0);
-        }
-        setShowVideo(true); // mostra il video solo quando è pronto a partire
-        // Su Android presentFullscreenPlayer genera errore: abilitalo solo su iOS
-        if (Platform.OS === 'ios' && videoRef.current.presentFullscreenPlayer) {
-          await videoRef.current.presentFullscreenPlayer();
-        }
-        setIsPlaying(true);
-      } catch (error) {
-        Alert.alert('Errore', 'Impossibile riprodurre il video.');
-      }
-    };
-
-    useEffect(() => {
-      return () => {
-        if (videoRef.current) {
-          videoRef.current.unloadAsync().catch(() => {});
-        }
-      };
-    }, []);
-
-    return (
-      <TouchableOpacity style={styles.videoCard} onPress={handlePlay} activeOpacity={0.9}>
-        <Video
-          ref={videoRef}
-          source={item.video}
-          style={[styles.videoCardPlayer, !showVideo && styles.hiddenVideo]}
-          resizeMode={ResizeMode.CONTAIN}
-          useNativeControls={false}
-          isMuted={false}
-          volume={1.0}
-          shouldPlay={false}
-          onLoad={() => {
-            setIsLoaded(true);
-          }}
-          onError={() => Alert.alert('Errore', 'Non è stato possibile riprodurre il video.')}
-          onPlaybackStatusUpdate={(status) => {
-            setIsPlaying(status.isPlaying);
-            if (status.didJustFinish || status.isPlaying === false) {
-              setShowVideo(false);
-            }
-          }}
-        />
-        <View style={styles.videoCardOverlay}>
-          <Ionicons
-            name={isPlaying ? 'pause-circle' : 'play-circle'}
-            size={40}
-            color="#6B7C4A"
-          />
-          <Text style={styles.videoCardTitle}>{item.title}</Text>
-          <Text style={styles.videoCardDesc}>{item.description}</Text>
-        </View>
-      </TouchableOpacity>
-    );
-  };
-
-  // Initialize filter animation
-  useEffect(() => {
-    Animated.timing(filterAnim, {
-      toValue: 0,
-      duration: 0,
-      useNativeDriver: false,
-    }).start();
-  }, []);
+  // // Initialize filter animation (disabilitato)
+  // useEffect(() => {
+  //   Animated.timing(filterAnim, {
+  //     toValue: 0,
+  //     duration: 0,
+  //     useNativeDriver: false,
+  //   }).start();
+  // }, []);
 
   // Hide header
   useEffect(() => {
@@ -254,7 +251,7 @@ const MapScreen = ({ navigation }) => {
       ? parseInt(selectedLocationId, 10)
       : selectedLocationId;
 
-  const location = locations.find(
+    const location = locations.find(
       loc =>
         loc.id === normalizedId ||
         loc.id === selectedLocationId ||
@@ -297,17 +294,17 @@ const MapScreen = ({ navigation }) => {
     }).start();
   }, [viewMode, toggleAnim]);
 
-  // Toggle filters animation
-  const toggleFilters = () => {
-    const toValue = filtersExpanded ? 0 : (dropdownHeight + 10);
-    Animated.timing(offsetAnim, {
-      toValue,
-      duration: 180,
-      useNativeDriver: true,
-      easing: Easing.bezier(0, 0, 0, 0.88)
-    }).start();
-    setFiltersExpanded(prev => !prev);
-  };
+  // // Toggle filters animation (disabilitato)
+  // const toggleFilters = () => {
+  //   const toValue = filtersExpanded ? 0 : (dropdownHeight + 10);
+  //   Animated.timing(offsetAnim, {
+  //     toValue,
+  //     duration: 180,
+  //     useNativeDriver: true,
+  //     easing: Easing.bezier(0, 0, 0, 0.88)
+  //   }).start();
+  //   setFiltersExpanded(prev => !prev);
+  // };
 
   // const getFilterIndex = (type) => {
   //   if (type === 'all') return 0;
@@ -767,7 +764,11 @@ const MapScreen = ({ navigation }) => {
             showsCompass={true}
             showsScale={true}
             mapType="standard"
-            provider={MapView.PROVIDER_GOOGLE}
+            provider={
+              Platform.OS === 'android' && GOOGLE_MAPS_APIKEY
+                ? MapView.PROVIDER_GOOGLE
+                : MapView.PROVIDER_DEFAULT
+            }
             onRegionChangeComplete={(region) => setCurrentRegion(region)}
           >
             {/* Markers for locations */}
@@ -810,46 +811,26 @@ const MapScreen = ({ navigation }) => {
             showVideoPoints && styles.videoListBackground
           ]}>
             <Animated.View style={{ flex: 1, transform: [{ translateY: offsetAnim }] }}>
-              {showVideoPoints ? (
+              {bookings.some(b => b.status === 'used') ? (
                 <FlatList
                   data={VIDEO_POINTS}
                   keyExtractor={item => item.id.toString()}
                   renderItem={({ item }) => (
-                    <VideoPointCard item={item} />
-                  )}
-                  contentContainerStyle={[styles.listContent, {
-                    paddingTop: (insets.top || 0) + 12 + TOGGLE_HEIGHT + 16,
-                    paddingBottom: 20
-                  }]}
-                  showsVerticalScrollIndicator={false}
-                />
-              ) : bookings.some(b => b.status === 'used') ? (
-                <FlatList
-                  data={filteredBySearch}
-                  keyExtractor={item => item.key || `${item.type}-${item.id}`}
-                  renderItem={({ item, index }) => (
-                    <Card
-                      ref={index === 0 ? firstCardRef : null}
-                      testID={index === 0 ? 'firstCard' : undefined}
-                      title={item.name}
-                      subtitle={item.address}
+                    <TicketVideoPlayer
+                      source={item.video}
+                      label={item.title}
                       description={item.description}
-                      onPress={() => navigation.navigate('Details', { item: { ...item, type: item.type } })}
-                      actionText="VEDI DETTAGLI"
-                      showPointer={index === 0}
+                      containerStyle={styles.videoCard}
+                      overlayStyle={styles.videoCardOverlay}
+                      labelStyle={styles.videoCardTitle}
+                      descriptionStyle={styles.videoCardDesc}
+                      hidePreview
                     />
                   )}
                   contentContainerStyle={[styles.listContent, {
                     paddingTop: (insets.top || 0) + 12 + TOGGLE_HEIGHT + 16,
                     paddingBottom: 20
                   }]}
-                  refreshControl={
-                    <RefreshControl
-                      refreshing={refreshing}
-                      onRefresh={onRefresh}
-                      colors={['#2E714A']}
-                    />
-                  }
                   showsVerticalScrollIndicator={false}
                 />
               ) : (
@@ -1070,7 +1051,7 @@ const MapScreen = ({ navigation }) => {
                   }
                 ]}
               />
-              <TouchableOpacity
+              2<TouchableOpacity
                 style={styles.filterButton}
                 onPress={() => {
                   const index = getFilterIndex('all');
@@ -1366,7 +1347,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff94',
   },
   videoListBackground: {
-    backgroundColor: '#1C4320',
+    backgroundColor: '#354d38',
   },
   listContent: {
     paddingHorizontal: 16,
@@ -1471,6 +1452,38 @@ const styles = StyleSheet.create({
     color: '#dfe6d7',
     textAlign: 'center',
     lineHeight: 20,
+  },
+  videoSection: {
+    alignItems: 'center',
+    marginBottom: 12,
+    padding: 12,
+    backgroundColor: '#f8f9faa2',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  videoPlayer: {
+    width: '100%',
+    height: 200,
+    backgroundColor: '#000',
+    borderRadius: 12,
+  },
+  videoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    backgroundColor: 'rgba(0,0,0,0.12)',
+  },
+  qrText: {
+    marginTop: 8,
+    fontSize: 12,
+    color: '#1C4320',
+    fontWeight: '600',
+    textAlign: 'center',
   },
   videoCard: {
     marginBottom: 16,

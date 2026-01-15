@@ -5,6 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import { View, Text, TouchableOpacity } from 'react-native';
+import { lightTheme } from '../styles/theme';
 
 // Auth Screens
 import LoginScreen from '../screens/auth/LoginScreen';
@@ -87,7 +88,10 @@ function MainTabNavigator() {
           },
           tabBarActiveTintColor: '#557129',
           tabBarInactiveTintColor: '#425622',
-          tabBarStyle:{backgroundColor: '#42562264'},
+          tabBarStyle: {
+            backgroundColor: lightTheme.colors.light,
+            borderTopWidth: 0,
+          },
           headerShown: false,
         })}
       >

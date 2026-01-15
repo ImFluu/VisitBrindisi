@@ -1,0 +1,55 @@
+﻿{
+  "project_info": {
+    "project_number": "802288013749",
+    "firebase_url": "https://new-horizon-vm-dafc8-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "new-horizon-vm-dafc8",
+    "storage_bucket": "new-horizon-vm-dafc8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:802288013749:android:394b6cc75cdcb54638c9fc",
+        "android_client_info": {
+          "package_name": "com.ihorizon.visitbrindisiandroid"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "802288013749-et85ffr8ojhh7hdrg87od48jmrjb8er5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ihorizon.visitbrindisiandroid",
+            "certificate_hash": "bc5153fca56b6ff045b6f29dc04272e31be64e26"
+          }
+        },
+        {
+          "client_id": "802288013749-gg7ipg9hvduigosj6csl548d0p64p4ak.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD0YMMm8mLMCBL5SucQo8tUmIKdbjt-VKY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "802288013749-gg7ipg9hvduigosj6csl548d0p64p4ak.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "802288013749-9sin77evkgtipo1jhoe8k6k3o9232frn.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.ihorizon.visitibrindisiios"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

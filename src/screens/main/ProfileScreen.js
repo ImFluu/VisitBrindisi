@@ -19,6 +19,18 @@ const ProfileScreen = ({ navigation }) => {
   const { user } = useSelector(state => state.auth);
   const { t } = useTranslation();
 
+  // Usa i campi name/surname; fallback alla parte prima di @ solo se non esistono
+  const fullName =
+    [user?.name, user?.surname].filter(Boolean).join(' ').trim() ||
+    (user?.email ? user.email.split('@')[0] : '');
+
+  const initials = [user?.name, user?.surname]
+    .filter(Boolean)
+    .map(part => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
   const handleLogout = () => {
     Alert.alert(
       t('logout'),
@@ -69,11 +81,11 @@ const ProfileScreen = ({ navigation }) => {
         <View style={styles.header}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>
-              {user?.name?.[0]}{user?.surname?.[0]}
+              {initials || (user?.email ? user.email[0].toUpperCase() : '')}
             </Text>
           </View>
           <Text style={styles.userName}>
-            {user?.name} {user?.surname}
+            {fullName || t('notAvailable')}
           </Text>
           <Text style={styles.userEmail}>{user?.email}</Text>
         </View>
