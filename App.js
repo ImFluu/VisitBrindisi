@@ -12,6 +12,7 @@ import { setInitializing } from './src/store/slices/authSlice';
 import { lightTheme, darkTheme } from './src/styles/theme';
 import { loadFonts } from './assets/fonts/expo-fonts';
 import { TutorialProvider } from './src/context/TutorialContext';
+import { configureGoogleSignIn } from './src/services/googleSignInConfig';
 
 function I18nProviderWrapper({ children }) {
   const currentLanguage = useSelector(state => state.language.currentLanguage);
@@ -41,6 +42,7 @@ export default function App() {
   useEffect(() => {
     // Carica i font personalizzati
     loadFonts();
+    configureGoogleSignIn();
 
     const unsubscribe = firebaseAuthService.onAuthStateChange(user => {
       if (user) {

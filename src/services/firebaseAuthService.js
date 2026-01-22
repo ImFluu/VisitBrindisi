@@ -1,20 +1,8 @@
-import {
-  createUserWithEmailAndPassword,
-  EmailAuthProvider,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  OAuthProvider,
-  reauthenticateWithCredential,
-  sendEmailVerification,
-  signInWithEmailAndPassword,
-  signInWithCredential,
-  signOut,
-  updatePassword,
-  updateProfile,
-} from 'firebase/auth';
+import auth from '@react-native-firebase/auth';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
-import { auth } from '../config/firebase';
+
 
 const mapUser = (user) => {
   if (!user) return null;
@@ -32,7 +20,7 @@ const mapUser = (user) => {
 export const firebaseAuthService = {
   async login(email, password) {
     try {
-      const credential = await signInWithEmailAndPassword(auth, email, password);
+      const credential = await auth().signInWithEmailAndPassword(email, password);
       return { user: mapUser(credential.user) };
     } catch (error) {
       throw new Error(this.getErrorMessage(error.code));
@@ -42,8 +30,8 @@ export const firebaseAuthService = {
   async register(userData) {
     const { email, password, name = '', surname = '' } = userData;
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      await updateProfile(cred.user, { displayName: `${name} ${surname}`.trim() });
+      const cred = await auth().createUserWithEmailAndPassword(email, password);
+      await cred.user.updateProfile({ displayName: `${name} ${surname}`.trim() });
       return { user: mapUser(cred.user) };
     } catch (error) {
       throw new Error(this.getErrorMessage(error.code));
@@ -51,64 +39,73 @@ export const firebaseAuthService = {
   },
 
   async logout() {
-    await signOut(auth);
+    await auth().signOut();
     return { success: true };
   },
 
   getCurrentUser() {
-    return mapUser(auth.currentUser);
+    return mapUser(auth().currentUser);
   },
 
   onAuthStateChange(callback) {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = auth().onAuthStateChanged((user) => {
       callback(mapUser(user));
     });
     return unsubscribe;
   },
 
   async updateProfile(profileData) {
-    const user = auth.currentUser;
+    const user = auth().currentUser;
     if (!user) {
       throw new Error('Utente non autenticato');
     }
     const { name = '', surname = '' } = profileData;
     const displayName = `${name} ${surname}`.trim();
-    await updateProfile(user, { displayName });
+    await user.updateProfile({ displayName });
     await user.reload();
-    return { user: mapUser(auth.currentUser) };
+    return { user: mapUser(auth().currentUser) };
   },
 
   async changePassword(currentPassword, newPassword) {
-    const user = auth.currentUser;
+    const user = auth().currentUser;
     if (!user || !user.email) {
       throw new Error('Utente non autenticato');
     }
-    const credential = EmailAuthProvider.credential(user.email, currentPassword);
-    await reauthenticateWithCredential(user, credential);
-    await updatePassword(user, newPassword);
+    const credential = auth.EmailAuthProvider.credential(user.email, currentPassword);
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
     return { success: true };
   },
 
   async sendEmailVerification() {
-    const user = auth.currentUser;
+    const user = auth().currentUser;
     if (user && !user.emailVerified) {
-      await sendEmailVerification(user);
+      await user.sendEmailVerification();
       return { success: true, message: 'Email di verifica inviata' };
     }
     return { success: true };
   },
 
   async signInWithGoogle({ idToken, accessToken } = {}) {
-    if (!idToken && !accessToken) {
-      throw new Error('Token Google non ricevuto');
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    const signInResult = await GoogleSignin.signIn();
+    idToken = signInResult.data?.idToken;
+    if (!idToken) {
+      idToken = signInResult.idToken;
     }
-    const credential = GoogleAuthProvider.credential(idToken, accessToken);
-    const result = await signInWithCredential(auth, credential);
-    return { user: mapUser(result.user) };
+    if (!idToken) {
+      throw new Error('No ID token found');
+    }
+    const googleCredential = auth.GoogleAuthProvider.credential(signInResult.data.idToken);
+    return auth().signInWithCredential(googleCredential);
+  },
+
+  async onGoogleButtonPress() {
+
   },
 
   async signInWithFacebook() {
-    throw new Error('Login Facebook non configurato');
+    throw new Error('Facebook login not available.');
   },
 
   async signInWithApple() {
@@ -137,13 +134,13 @@ export const firebaseAuthService = {
         throw new Error('Token Apple non ricevuto');
       }
 
-      const provider = new OAuthProvider('apple.com');
+      const provider = new auth.OAuthProvider('apple.com');
       const credential = provider.credential({
         idToken: apple.identityToken,
         rawNonce,
       });
 
-      const result = await signInWithCredential(auth, credential);
+      const result = await auth().signInWithCredential(credential);
       return { user: mapUser(result.user) };
     } catch (error) {
       if (error?.code === 'ERR_CANCELED') {
@@ -153,24 +150,24 @@ export const firebaseAuthService = {
     }
   },
 
-  getErrorMessage(errorCode) {
-    switch (errorCode) {
-      case 'auth/user-not-found':
-        return 'Utente non trovato';
-      case 'auth/wrong-password':
-        return 'Password errata';
-      case 'auth/email-already-in-use':
-        return 'Email gia in uso';
-      case 'auth/weak-password':
-        return 'Password troppo debole';
-      case 'auth/invalid-email':
-        return 'Email non valida';
-      case 'auth/invalid-credential':
-        return 'Credenziali non valide';
-      case 'auth/requires-recent-login':
-        return 'Sessione scaduta. Effettua nuovamente il login.';
-      default:
-        return 'Errore di autenticazione';
-    }
-  },
+    getErrorMessage(errorCode) {
+  switch (errorCode) {
+    case 'auth/user-not-found':
+      return 'Utente non trovato';
+    case 'auth/wrong-password':
+      return 'Password errata';
+    case 'auth/email-already-in-use':
+      return 'Email gia in uso';
+    case 'auth/weak-password':
+      return 'Password troppo debole';
+    case 'auth/invalid-email':
+      return 'Email non valida';
+    case 'auth/invalid-credential':
+      return 'Credenziali non valide';
+    case 'auth/requires-recent-login':
+      return 'Sessione scaduta. Effettua nuovamente il login.';
+    default:
+      return 'Errore di autenticazione';
+  }
+},
 };

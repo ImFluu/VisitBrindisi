@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -6,6 +6,8 @@
 	<string>802288013749-9sin77evkgtipo1jhoe8k6k3o9232frn.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
 	<string>com.googleusercontent.apps.802288013749-9sin77evkgtipo1jhoe8k6k3o9232frn</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>802288013749-et85ffr8ojhh7hdrg87od48jmrjb8er5.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
 	<string>AIzaSyB5j_kgYB7tfuBKwDO-w7L424w-dLcHbAI</string>
 	<key>GCM_SENDER_ID</key>

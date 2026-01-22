@@ -3,7 +3,8 @@ import {View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, Al
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
-import { Audio, Video, ResizeMode } from 'expo-av';
+import { Audio } from 'expo-av';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   fetchBookingsStart,
@@ -19,7 +20,13 @@ import { useTutorial } from '../../context/TutorialContext';
 import { lightTheme } from '../../styles/theme';
 
 const TicketVideoPlayer = ({ source, label }) => {
-  const videoRef = useRef(null);
+  const videoViewRef = useRef(null);
+  const player = useVideoPlayer(source, (playerInstance) => {
+    playerInstance.muted = false;
+    playerInstance.volume = 1.0;
+    playerInstance.playbackRate = 1.0;
+    playerInstance.loop = false;
+  });
   const [isPlaying, setIsPlaying] = useState(false);
   const IOS_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX ?? 1;
   const ANDROID_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX ?? 1;
@@ -36,9 +43,31 @@ const TicketVideoPlayer = ({ source, label }) => {
     }).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    const statusSub = player.addListener('statusChange', ({ status, error }) => {
+      if (status === 'error') {
+        console.log('Ticket video error:', error);
+        Alert.alert('Errore', 'Non è stato possibile riprodurre il video.');
+      }
+    });
+    const playingSub = player.addListener('playingChange', ({ isPlaying: playing }) => {
+      setIsPlaying(playing);
+    });
+    const endSub = player.addListener('playToEnd', () => {
+      player.pause();
+      player.currentTime = 0;
+      setIsPlaying(false);
+    });
+    return () => {
+      statusSub.remove();
+      playingSub.remove();
+      endSub.remove();
+    };
+  }, [player]);
+
   const togglePlay = async () => {
     try {
-      if (!videoRef.current) return;
+      if (!videoViewRef.current) return;
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: false,
         staysActiveInBackground: false,
@@ -48,39 +77,38 @@ const TicketVideoPlayer = ({ source, label }) => {
         interruptionModeIOS: IOS_INTERRUPTION_MODE,
         interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
       });
-      await videoRef.current.setStatusAsync({
-        shouldPlay: true,
-        isMuted: false,
-        volume: 1.0,
-        rate: 1.0,
-        positionMillis: 0,
-      });
-      await videoRef.current.playAsync();
-      await videoRef.current.presentFullscreenPlayer();
-      setIsPlaying(true);
+      player.muted = false;
+      player.volume = 1.0;
+      player.playbackRate = 1.0;
+      player.currentTime = 0;
+      player.play();
+      await videoViewRef.current?.enterFullscreen();
     } catch (error) {
       console.log('Ticket video error:', error);
       Alert.alert('Errore', 'Impossibile avviare il video del ticket.');
     }
   };
 
+  const handleFullscreenExit = () => {
+    try {
+      player.pause();
+      player.currentTime = 0;
+      setIsPlaying(false);
+    } catch (error) {
+      console.log('Ticket video stop error:', error);
+    }
+  };
+
   return (
     <TouchableOpacity style={styles.videoSection} onPress={togglePlay}>
-      <Video
-        ref={videoRef}
-        source={source}
+      <VideoView
+        ref={videoViewRef}
+        player={player}
         style={styles.videoPlayer}
-        resizeMode={ResizeMode.CONTAIN}
-        useNativeControls
-        isMuted={false}
-        volume={1.0}
-        onLoad={() => {
-          videoRef.current?.setStatusAsync({ isMuted: false, volume: 1.0 });
-        }}
-        onError={() => {
-          Alert.alert('Errore', 'Non è stato possibile riprodurre il video.');
-        }}
-        onPlaybackStatusUpdate={(status) => setIsPlaying(status.isPlaying)}
+        contentFit="contain"
+        nativeControls
+        fullscreenOptions={{ enable: false }}
+        onFullscreenExit={handleFullscreenExit}
       />
       <View style={styles.videoOverlay}>
         <Ionicons
@@ -210,6 +238,7 @@ const TicketsScreen = ({ navigation }) => {
               },1500);
             } catch (error) {
               Alert.alert(t('error'), t('ticketUseError'));
+              console.error('Error using ticket:', error);
             }
           }
         },
@@ -446,17 +475,6 @@ const TicketsScreen = ({ navigation }) => {
                   <Text style={styles.detailText}>{booking.time}</Text>
                 </View>
               </View>
-
-              {/* Video Player */}
-              {/* {booking.status === 'confirmed' && (
-                <TicketVideoPlayer
-                  source={require('../../../assets/video/strada-sussurri.mp4')}
-                  // label={t('qrCode', {
-                  //   defaultValue: 'Tocca l’icona per avviare il video del ticket'
-                  // })}
-                />
-              )} */}
-
               {/* Ticket Actions */}
               <View style={styles.ticketActions}>
                 {booking.status === 'confirmed' && (

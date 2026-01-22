@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { lightTheme } from '../styles/theme';
+import * as Linking from 'expo-linking';
 
 // Auth Screens
 import LoginScreen from '../screens/auth/LoginScreen';
@@ -32,14 +33,25 @@ import BNBScreen from '../screens/explore/BNBScreen';
 import MapScreen from '../screens/explore/MapScreen';
 import DetailsScreen from '../screens/explore/DetailsScreen';
 import MenuScreen from '../screens/explore/MenuScreen';
+import QRReaderScreen from '../screens/explore/QRReaderScreen';
 import TicketsScreen from '../screens/tickets/TicketsScreen';
 import PurchaseScreen from '../screens/tickets/PurchaseScreen';
+import PaymentReturnScreen from '../screens/tickets/PaymentReturnScreen';
 import { useTranslation } from 'react-i18next';
 import TutorialOverlay from '../components/ui/TutorialOverlay';
 import { TutorialProvider, useTutorial } from '../context/TutorialContext';
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
+
+const linking = {
+  prefixes: ['visitbrindisi://'],
+  config: {
+    screens: {
+      PaymentReturn: 'payment-return',
+    },
+  },
+};
 
 
 function MainTabNavigator() {
@@ -119,7 +131,7 @@ export default function AppNavigator() {
     );
   }
   return (
-    <NavigationContainer>
+    <NavigationContainer linking={linking}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!isAuthenticated ? (
           // Auth Stack
@@ -138,6 +150,8 @@ export default function AppNavigator() {
             <Stack.Screen name="Tickets" component={TicketsScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Bookings" component={BookingsScreen} options={{ headerShown: true, title: t('myBookings') }} />
             <Stack.Screen name="Purchase" component={PurchaseScreen} options={{ headerShown: false, title: t('purchase') }} />
+            <Stack.Screen name="PaymentReturn" component={PaymentReturnScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="qrReader" component={QRReaderScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Payments" component={PaymentsScreen} options={{headerShown: false,}} />
             <Stack.Screen name="AddPaymentMethod" component={AddPaymentMethodScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Settings" component={SettingsScreen} options={{

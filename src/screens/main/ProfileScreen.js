@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { logout } from '../../store/slices/authSlice';
 import { lightTheme } from '../../styles/theme';
+import { firebaseAuthService } from '../../services/firebaseAuthService';
 
 
 const ProfileScreen = ({ navigation }) => {
@@ -40,7 +41,14 @@ const ProfileScreen = ({ navigation }) => {
         {
           text: t('logout'),
           style: 'destructive',
-          onPress: () => dispatch(logout())
+          onPress: async () => {
+            try {
+              await firebaseAuthService.logout();
+              dispatch(logout());
+            } catch (error) {
+              Alert.alert('Errore', error?.message || 'Logout fallito');
+            }
+          }
         },
       ]
     );

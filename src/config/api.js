@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 
-const fallbackBaseUrl = 'http://localhost:3001/api';
+const fallbackBaseUrl = 'http://192.168.1.45:3001/api';
 const extraBaseUrl =
   Constants.expoConfig?.extra?.apiBaseUrl ||
   Constants.manifest?.extra?.apiBaseUrl;

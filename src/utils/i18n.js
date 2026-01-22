@@ -2,7 +2,6 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import * as Localization from 'expo-localization';
 import 'intl-pluralrules'; // Polyfill per risolvere il warning
-import { AccessTokenRequest } from 'expo-auth-session/build/TokenRequest';
 
 const resources = {
   it: {
@@ -21,7 +20,7 @@ const resources = {
       selectLanguage: 'Seleziona la lingua',
       settings: 'Impostazioni',
       myBookings: 'Le mie prenotazioni',
-      myPayments: 'I miei pagamenti',
+      myPayments: 'Cronologia pagamenti',
       myTickets: 'I miei tickets',
       accountInfo: 'Il tuo Profilo',
       attractions: 'Attrazioni',
@@ -74,7 +73,7 @@ const resources = {
       myTickets: 'I miei tickets',
       myBookings: 'Le mie prenotazioni',
       purchase: 'Acquista',
-      myPayments: 'I miei pagamenti',
+      myPayments: 'Cronologia pagamenti',
       settings: 'Impostazioni',
       bnb: 'B&B',
       restaurants: 'Ristoranti',
@@ -290,7 +289,7 @@ const resources = {
       selectLanguage: 'Select language',
       settings: 'Settings',
       myBookings: 'My bookings',
-      myPayments: 'My payments',
+      myPayments: 'Payment history',
       myTickets: 'My tickets',
       accountInfo: 'Your Profile',
       attractions: 'Attractions',
@@ -343,7 +342,7 @@ const resources = {
       myTickets: 'My tickets',
       myBookings: 'My bookings',
       purchase: 'Purchase',
-      myPayments: 'My payments',
+      myPayments: 'Payment history',
       settings: 'Settings',
       bnb: 'B&B',
       restaurants: 'Restaurants',

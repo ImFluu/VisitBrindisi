@@ -10,10 +10,6 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as WebBrowser from 'expo-web-browser';
-import * as Google from 'expo-auth-session/providers/google';
-import { makeRedirectUri } from 'expo-auth-session';
-import Constants from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
@@ -23,8 +19,6 @@ import { validateForm } from '../../utils/validation';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 
-WebBrowser.maybeCompleteAuthSession();
-
 const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,19 +27,6 @@ const LoginScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { loading } = useSelector(state => state.auth);
   const { t } = useTranslation();
-  const isExpoGo = Constants.appOwnership === 'expo';
-  const redirectUri = makeRedirectUri({
-    scheme: Constants.expoConfig?.scheme,
-    useProxy: isExpoGo,
-  });
-  const googleAuthConfig = Constants.expoConfig?.extra?.googleAuth || {};
-  const [googleRequest, , promptGoogleSignIn] = Google.useIdTokenAuthRequest({
-    iosClientId: googleAuthConfig.iosClientId,
-    androidClientId: googleAuthConfig.androidClientId,
-    webClientId: googleAuthConfig.webClientId,
-    expoClientId: googleAuthConfig.expoClientId,
-    redirectUri,
-  });
 
   useEffect(() => {
     let isMounted = true;
@@ -84,13 +65,7 @@ const LoginScreen = ({ navigation }) => {
   const handleGoogleLogin = async () => {
     dispatch(loginStart());
     try {
-      const useProxy = isExpoGo;
-      const result = await promptGoogleSignIn({ useProxy });
-      if (!result || result.type !== 'success') {
-        throw new Error('Login annullato');
-      }
-      const { id_token: idToken, access_token: accessToken } = result.params || {};
-      const authResult = await firebaseAuthService.signInWithGoogle({ idToken, accessToken });
+      const authResult = await firebaseAuthService.signInWithGoogle();
       dispatch(loginSuccess(authResult.user));
     } catch (error) {
       dispatch(loginFailure(error.message));
@@ -157,7 +132,7 @@ const LoginScreen = ({ navigation }) => {
         <View style={styles.socialLoginContainer}>
           <TouchableOpacity
             onPress={handleGoogleLogin}
-            disabled={loading || !googleRequest}
+            disabled={loading}
             style={styles.socialIcon}
           >
             <Ionicons name="logo-google" size={40} color="#2E714A" />

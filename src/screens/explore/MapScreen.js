@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useLayoutEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,103 +13,76 @@ import {
   Linking,
   Platform,
   Modal,
+  ActivityIndicator,
 } from 'react-native';
-import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
+import { useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
-import { Audio, Video, ResizeMode } from 'expo-av';
+import { Audio } from 'expo-av';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import MapView, { Marker, Callout } from 'react-native-maps';
 import MapViewDirections from 'react-native-maps-directions';
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import GOOGLE_MAPS_APIKEY from '../../config/maps';
 import { useTutorial } from '../../context/TutorialContext';
 import { VIDEO_POINTS, MOCK_DATA } from '../../utils/constants';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const UNLOCKED_VIDEOS_KEY = 'unlockedVideoIds';
 
 const TicketVideoPlayer = ({
-  source,
   label,
   description,
   overlayStyle,
   labelStyle,
   descriptionStyle,
-  hidePreview,
   containerStyle,
+  isVisible = true,
+  isActive = false,
+  isPlaying = false,
+  onPlay,
+  disabled = false,
 }) => {
-  const videoRef = useRef(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const IOS_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX ?? 1;
-  const ANDROID_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX ?? 1;
-
-  useEffect(() => {
-    Audio.setAudioModeAsync({
-      allowsRecordingIOS: false,
-      staysActiveInBackground: false,
-      playsInSilentModeIOS: true,
-      shouldDuckAndroid: false,
-      playThroughEarpieceAndroid: false,
-      interruptionModeIOS: IOS_INTERRUPTION_MODE,
-      interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
-    }).catch(() => { });
-  }, []);
+  const isLocked = !isVisible;
 
   const togglePlay = async () => {
     try {
-      if (!videoRef.current) return;
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: false,
-        staysActiveInBackground: false,
-        playsInSilentModeIOS: true,
-        shouldDuckAndroid: false,
-        playThroughEarpieceAndroid: false,
-        interruptionModeIOS: IOS_INTERRUPTION_MODE,
-        interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
-      });
-      await videoRef.current.setStatusAsync({
-        shouldPlay: true,
-        isMuted: false,
-        volume: 1.0,
-        rate: 1.0,
-        positionMillis: 0,
-      });
-      await videoRef.current.playAsync();
-      await videoRef.current.presentFullscreenPlayer();
-      setIsPlaying(true);
+      if (isLocked) {
+        Alert.alert(
+          'Video bloccato',
+          'Scansiona il QR Code per sbloccarlo.'
+        );
+        return;
+      }
+      onPlay?.();
     } catch (error) {
       console.log('Ticket video error:', error);
-      Alert.alert('Errore', 'Impossibile avviare il video del ticket.');
     }
   };
 
   return (
-    <TouchableOpacity style={[styles.videoSection, containerStyle]} onPress={togglePlay}>
-      <Video
-        ref={videoRef}
-        source={source}
-        style={[styles.videoPlayer, hidePreview && styles.hiddenVideo]}
-        resizeMode={ResizeMode.CONTAIN}
-        useNativeControls
-        isMuted={false}
-        volume={1.0}
-        onLoad={() => {
-          videoRef.current?.setStatusAsync({ isMuted: false, volume: 1.0 });
-        }}
-        onError={() => {
-          Alert.alert('Errore', 'Non \u00e8 stato possibile riprodurre il video.');
-        }}
-        onPlaybackStatusUpdate={(status) => setIsPlaying(status.isPlaying)}
-      />
+    <TouchableOpacity
+      style={[styles.videoSection, containerStyle]}
+      onPress={togglePlay}
+      disabled={disabled}
+      activeOpacity={0.7}
+    >
+      <View style={styles.videoPlayer} />
       <View style={[styles.videoOverlay, overlayStyle]}>
         <Ionicons
-          name={isPlaying ? 'pause-circle' : 'play-circle'}
+          name={isLocked ? 'lock-closed' : (isActive && isPlaying ? 'pause-circle' : 'play-circle')}
           size={42}
           color="#6B7C4A"
         />
         <Text style={[styles.qrText, labelStyle]}>{label}</Text>
-        {description ? (
+        {isLocked ? (
+          <Text style={[styles.videoCardDesc, descriptionStyle]}>
+            Video bloccato, scansiona il QR Code per sbloccarlo.
+          </Text>
+        ) : description ? (
           <Text style={[styles.videoCardDesc, descriptionStyle]}>
             {description}
           </Text>
@@ -119,9 +92,25 @@ const TicketVideoPlayer = ({
   );
 };
 
+const PreloadVideo = ({ source }) => {
+  const player = useVideoPlayer(source, (playerInstance) => {
+    playerInstance.muted = true;
+    playerInstance.volume = 0;
+  });
+
+  return (
+    <VideoView
+      player={player}
+      style={styles.preloadVideo}
+      nativeControls={false}
+      contentFit="contain"
+    />
+  );
+};
+
 const MapScreen = ({ navigation }) => {
   const route = useRoute();
-  const { type, fromTickets, selectedLocationId, autoNavigate, showVideos } = route.params || {};
+  const { type, fromTickets, selectedLocationId, autoNavigate, showVideos, unlockVideoId } = route.params || {};
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const offsetAnim = useRef(new Animated.Value(0)).current;
@@ -136,12 +125,12 @@ const MapScreen = ({ navigation }) => {
   const viewToggleRef = useRef(null);
 
   const { registerElement } = useTutorial();
+  const [videoPoints, setVideoPoints] = useState(VIDEO_POINTS);
+  const [unlockedVideoIds, setUnlockedVideoIds] = useState([]);
   const { bookings } = useSelector(state => state.bookings);
-
-  // Function to check if location has a used booking
-  const hasUsedBooking = (location) => {
-    return bookings.some(booking => booking.status === 'used' && booking.locationId === location.id);
-  };
+  const hasActiveTicket = bookings?.some(
+    booking => booking.status === 'confirmed' || booking.status === 'used'
+  );
 
   // Register elements for tutorial
   useEffect(() => {
@@ -217,6 +206,170 @@ const MapScreen = ({ navigation }) => {
   const [pendingNavigation, setPendingNavigation] = useState(false);
   const [requestingLocation, setRequestingLocation] = useState(false);
   const [showVideoPoints, setShowVideoPoints] = useState(!!showVideos);
+  const shouldPreloadVideos = hasActiveTicket && (
+    unlockedVideoIds.length > 0 || videoPoints.some(point => point.isVisible)
+  );
+  const playbackViewRef = useRef(null);
+  const playbackPlayer = useVideoPlayer(null, (playerInstance) => {
+    playerInstance.muted = false;
+    playerInstance.volume = 1.0;
+    playerInstance.playbackRate = 1.0;
+    playerInstance.loop = false;
+  });
+  const [activeVideoId, setActiveVideoId] = useState(null);
+  const [isPlaybackBlocking, setIsPlaybackBlocking] = useState(false);
+  const [isPlaybackPlaying, setIsPlaybackPlaying] = useState(false);
+  const IOS_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX ?? 1;
+  const ANDROID_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX ?? 1;
+
+  const addUnlockedIds = useCallback((ids) => {
+    if (!ids?.length) return [];
+    const normalized = ids
+      .map(id => Number(id))
+      .filter(id => Number.isFinite(id));
+    if (!normalized.length) return [];
+    let merged = [];
+    setUnlockedVideoIds(prev => {
+      const next = new Set([...prev, ...normalized]);
+      merged = Array.from(next);
+      return merged;
+    });
+    return normalized;
+  }, []);
+
+  const applyUnlockedIds = useCallback((ids) => {
+    if (!ids?.length) return;
+    const normalized = addUnlockedIds(ids);
+    if (!normalized.length) return;
+    setVideoPoints(prev =>
+      prev.map(item =>
+        normalized.includes(item.id) ? { ...item, isVisible: true } : item
+      )
+    );
+  }, [addUnlockedIds]);
+
+  const persistUnlockedId = useCallback(async (videoId) => {
+    try {
+      const raw = await AsyncStorage.getItem(UNLOCKED_VIDEOS_KEY);
+      const current = raw ? JSON.parse(raw) : [];
+      const normalized = Array.isArray(current) ? current : [];
+      if (!normalized.includes(videoId)) {
+        normalized.push(videoId);
+        await AsyncStorage.setItem(UNLOCKED_VIDEOS_KEY, JSON.stringify(normalized));
+      }
+    } catch (error) {
+      console.log('Persist unlock error:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    AsyncStorage.getItem(UNLOCKED_VIDEOS_KEY)
+      .then(raw => {
+        if (!raw || !isMounted) return;
+        const ids = JSON.parse(raw);
+        applyUnlockedIds(ids);
+      })
+      .catch(error => {
+        console.log('Load unlocked videos error:', error);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [applyUnlockedIds]);
+
+  useEffect(() => {
+    if (hasActiveTicket) return;
+    setUnlockedVideoIds([]);
+    setVideoPoints(prev => prev.map(item => ({ ...item, isVisible: false })));
+    AsyncStorage.removeItem(UNLOCKED_VIDEOS_KEY).catch(error => {
+      console.log('Clear unlocks error:', error);
+    });
+  }, [bookings, hasActiveTicket]);
+
+  useEffect(() => {
+    if (unlockVideoId === undefined || unlockVideoId === null) return;
+    const normalizedId = Number(unlockVideoId);
+    if (!Number.isFinite(normalizedId)) return;
+    setVideoPoints(prev =>
+      prev.map(item =>
+        item.id === normalizedId ? { ...item, isVisible: true } : item
+      )
+    );
+    addUnlockedIds([normalizedId]);
+    persistUnlockedId(normalizedId);
+    setShowVideoPoints(true);
+  }, [unlockVideoId, addUnlockedIds, persistUnlockedId]);
+
+  useEffect(() => {
+    const statusSub = playbackPlayer.addListener('statusChange', ({ status, error }) => {
+      if (status === 'error') {
+        console.log('Ticket video error:', error);
+        setIsPlaybackBlocking(false);
+        setIsPlaybackPlaying(false);
+        setActiveVideoId(null);
+        Alert.alert('Errore', 'Non è stato possibile riprodurre il video.');
+        return;
+      }
+      if (status === 'readyToPlay') {
+        setIsPlaybackBlocking(false);
+      }
+    });
+    const playingSub = playbackPlayer.addListener('playingChange', ({ isPlaying }) => {
+      setIsPlaybackPlaying(isPlaying);
+    });
+    const endSub = playbackPlayer.addListener('playToEnd', () => {
+      playbackPlayer.pause();
+      playbackPlayer.currentTime = 0;
+      setIsPlaybackPlaying(false);
+      setActiveVideoId(null);
+    });
+    return () => {
+      statusSub.remove();
+      playingSub.remove();
+      endSub.remove();
+    };
+  }, [playbackPlayer]);
+
+  const handlePlayVideo = useCallback(async (item) => {
+    try {
+      if (!item?.video) return;
+      setIsPlaybackBlocking(true);
+      setActiveVideoId(item.id);
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: false,
+        staysActiveInBackground: false,
+        playsInSilentModeIOS: true,
+        shouldDuckAndroid: false,
+        playThroughEarpieceAndroid: false,
+        interruptionModeIOS: IOS_INTERRUPTION_MODE,
+        interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
+      });
+      playbackPlayer.pause();
+      playbackPlayer.currentTime = 0;
+      await playbackPlayer.replaceAsync(item.video);
+      playbackPlayer.play();
+      await playbackViewRef.current?.enterFullscreen();
+    } catch (error) {
+      console.log('Ticket video error:', error);
+      setIsPlaybackBlocking(false);
+      setIsPlaybackPlaying(false);
+      setActiveVideoId(null);
+    }
+  }, [IOS_INTERRUPTION_MODE, ANDROID_INTERRUPTION_MODE, playbackPlayer]);
+
+  const handlePlaybackFullscreenExit = useCallback(() => {
+    try {
+      playbackPlayer.pause();
+      playbackPlayer.currentTime = 0;
+      setIsPlaybackPlaying(false);
+      setActiveVideoId(null);
+    } catch (error) {
+      console.log('Ticket video stop error:', error);
+    } finally {
+      setIsPlaybackBlocking(false);
+    }
+  }, [playbackPlayer]);
 
   // // Initialize filter animation (disabilitato)
   // useEffect(() => {
@@ -666,6 +819,22 @@ const MapScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
+      <VideoView
+        ref={playbackViewRef}
+        player={playbackPlayer}
+        style={styles.playbackVideo}
+        nativeControls
+        contentFit="contain"
+        fullscreenOptions={{ enable: false }}
+        onFullscreenExit={handlePlaybackFullscreenExit}
+      />
+      {shouldPreloadVideos && (
+        <View pointerEvents="none">
+          {videoPoints.map(item => (
+            <PreloadVideo key={`preload-${item.id}`} source={item.video} />
+          ))}
+        </View>
+      )}
       {/* Top View Toggle */}
       <View style={[styles.topToggleContainer, { top: (insets.top || 0) + 12 }]} pointerEvents="box-none">
         <View style={styles.viewToggle}>
@@ -811,20 +980,31 @@ const MapScreen = ({ navigation }) => {
             showVideoPoints && styles.videoListBackground
           ]}>
             <Animated.View style={{ flex: 1, transform: [{ translateY: offsetAnim }] }}>
-              {bookings.some(b => b.status === 'used') ? (
+              {hasActiveTicket && (
+                <TouchableOpacity
+                  style={[styles.qrFloatingButton, styles.qrFloatingButtonList]}
+                  onPress={() => navigation.navigate('qrReader')}
+                >
+                  <Ionicons name="qr-code" size={24} color="#fff" />
+                </TouchableOpacity>
+              )}
+              {hasActiveTicket ? (
                 <FlatList
-                  data={VIDEO_POINTS}
+                  data={videoPoints}
                   keyExtractor={item => item.id.toString()}
                   renderItem={({ item }) => (
                     <TicketVideoPlayer
-                      source={item.video}
                       label={item.title}
                       description={item.description}
+                      isVisible={item.isVisible || unlockedVideoIds.includes(item.id)}
+                      isActive={activeVideoId === item.id}
+                      isPlaying={isPlaybackPlaying}
+                      onPlay={() => handlePlayVideo(item)}
+                      disabled={isPlaybackBlocking}
                       containerStyle={styles.videoCard}
                       overlayStyle={styles.videoCardOverlay}
                       labelStyle={styles.videoCardTitle}
                       descriptionStyle={styles.videoCardDesc}
-                      hidePreview
                     />
                   )}
                   contentContainerStyle={[styles.listContent, {
@@ -907,6 +1087,7 @@ const MapScreen = ({ navigation }) => {
 
       {/* Filters for Map View */}
       {viewMode === 'map' && SHOW_FILTERS ? (
+        
         <View style={styles.filtersContainer} pointerEvents="box-none">
           <View style={styles.filtersInner}>
             <Animated.View
@@ -1051,7 +1232,7 @@ const MapScreen = ({ navigation }) => {
                   }
                 ]}
               />
-              2<TouchableOpacity
+              <TouchableOpacity
                 style={styles.filterButton}
                 onPress={() => {
                   const index = getFilterIndex('all');
@@ -1139,6 +1320,12 @@ const MapScreen = ({ navigation }) => {
           )}
         </View>
       ) : null}
+      <Modal visible={isPlaybackBlocking} transparent animationType="fade">
+        <View style={styles.blockingOverlay}>
+          <ActivityIndicator size="large" color="#fff" />
+          <Text style={styles.blockingText}>Caricamento video...</Text>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -1315,7 +1502,7 @@ const styles = StyleSheet.create({
   },
   navigationInfo: {
     flex: 1,
-    flexDirection: 'row',
+    flexDirection: 'row', 
     alignItems: 'center',
   },
   navigationDetails: {
@@ -1433,6 +1620,25 @@ const styles = StyleSheet.create({
   locateButtonNoFilters: {
     bottom: 30,
   },
+  qrFloatingButton: {
+    position: 'absolute',
+    right: 20,
+    backgroundColor: '#557129',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 5,
+    elevation: 8,
+    zIndex: 998,
+  },
+  qrFloatingButtonList: {
+    bottom: 30,
+  },
   lockedListContainer: {
     flex: 1,
     alignItems: 'center',
@@ -1522,6 +1728,30 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   hiddenVideo: {
+    opacity: 0,
+  },
+  blockingOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  blockingText: {
+    marginTop: 12,
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  preloadVideo: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    opacity: 0,
+  },
+  playbackVideo: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
     opacity: 0,
   },
 });

@@ -13,11 +13,13 @@ import * as WebBrowser from 'expo-web-browser';
 import Button from '../../components/ui/Button';
 import { createPaymentAttempt, getPaymentStatus } from '../../services/paymentsApi';
 import { bookingService } from '../../services/bookingService';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { addBooking } from '../../store/slices/bookingSlice';
 
 const PurchaseScreen = ({ route, navigation }) => {
   const { item, selectedDate, selectedTime, menuItems } = route.params;
   const [loading, setLoading] = useState(false);
+  const dispatch = useDispatch();
   const [paymentMethod, setPaymentMethod] = useState('pagopa');
   const [paymentStatusText, setPaymentStatusText] = useState('');
   const pollingRef = useRef(false);
@@ -39,6 +41,13 @@ const PurchaseScreen = ({ route, navigation }) => {
         type: 'pagopa',
         color: '#0072CE',
       },
+      {
+        id: 'card',
+        name: 'Carta',
+        icon: 'card-outline',
+        type: 'saved',
+        color: '#557129',
+      }
     ];
   };
 
@@ -128,7 +137,7 @@ const PurchaseScreen = ({ route, navigation }) => {
     setLoading(true);
     try {
       const noticeId = item.noticeId || item.id || item.name || 'notice';
-      const returnUrlBase = Linking.createURL('payment-return');
+      const returnUrlBase = 'visitbrindisi://payment-return';
       const metadata = {
         userId: user?.id,
         serviceId: item.id || noticeId,
@@ -200,8 +209,57 @@ const PurchaseScreen = ({ route, navigation }) => {
     await startPagoPaPayment();
   };
 
+  const handleCardPayment = async () => {
+    if (loading) return;
+    setLoading(true);
+    try {
+      setPaymentStatusText('Pagamento confermato');
+      const noticeId = item.noticeId || item.id || item.name || 'notice';
+      const metadata = {
+        userId: user?.id,
+        serviceId: item.id || noticeId,
+        serviceName: item.name || 'Servizio',
+        serviceType: item.type || item.category || 'service',
+        date: selectedDate || new Date().toISOString(),
+        time: selectedTime || '00:00',
+        price: totalAmount,
+      };
+      if (user?.id) {
+        const savedBooking = await bookingService.createBooking(
+          {
+            attemptId: `card-${Date.now()}`,
+            serviceId: metadata.serviceId,
+            serviceName: metadata.serviceName,
+            serviceType: metadata.serviceType,
+            date: metadata.date,
+            time: metadata.time,
+            price: metadata.price,
+            status: 'confirmed',
+          },
+          user
+        );
+        dispatch(addBooking(savedBooking));
+      }
+      Alert.alert('Pagamento confermato', 'Pagamento completato con successo.', [
+        {
+          text: 'OK',
+          onPress: () => navigation.navigate('MainTabs', { screen: 'Prenotazioni' }),
+        },
+      ]);
+    } catch (error) {
+      console.error('Card payment error:', error);
+      Alert.alert('Errore', 'Impossibile completare il pagamento con carta');
+    } finally {
+      setLoading(false);
+    }
+  };
+
 
   const handlePurchase = () => {
+    if (paymentMethod === 'card') {
+      handleCardPayment();
+      return;
+    }
     handlePagoPA();
   };
 
