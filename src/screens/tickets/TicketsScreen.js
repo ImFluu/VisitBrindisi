@@ -12,6 +12,7 @@ import {
   fetchBookingsFailure
 } from '../../store/slices/bookingSlice';
 import { bookingService } from '../../services/bookingService';
+import { recordTicketActivation, syncTicketExpirations } from '../../utils/ticketActivation';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import AttractionsScreen from '../explore/AttractionsScreen';
@@ -157,7 +158,19 @@ const TicketsScreen = ({ navigation }) => {
 
     try {
       const result = await bookingService.getBookings(user);
-      dispatch(fetchBookingsSuccess(result));
+      const bookingsList = Array.isArray(result) ? result : (result?.bookings || []);
+      const { updatedBookings, expiredBookingIds } = await syncTicketExpirations(bookingsList);
+
+      if (expiredBookingIds.length > 0) {
+        await Promise.all(
+          expiredBookingIds.map(bookingId =>
+            bookingService.updateBookingStatus(bookingId, 'cancelled')
+              .catch(error => console.log('Expire ticket error:', error))
+          )
+        );
+      }
+
+      dispatch(fetchBookingsSuccess(updatedBookings));
     } catch (error) {
       dispatch(fetchBookingsFailure(error.message));
       // Alert.alert('Nessun ticket disponibile', 'Non hai ancora acquistato nessun ticket.');
@@ -191,7 +204,7 @@ const TicketsScreen = ({ navigation }) => {
       case 'confirmed':
         return '#4CAF50';
       case 'used':
-        return '#007AFF';
+        return '#e5be01';
       case 'cancelled':
         return '#FF3B30';
       default:
@@ -206,11 +219,26 @@ const TicketsScreen = ({ navigation }) => {
       case 'used':
         return t('used');
       case 'cancelled':
-        return t('cancelled');
+        return t('terminated');
       case 'expired':
         return t('expired');
       default:
         return status;
+    }
+  };
+
+  const getFilterLabel = (type) => {
+    switch (type) {
+      case 'all':
+        return t('all');
+      case 'confirmed':
+        return t('active');
+      case 'used':
+        return t('used');
+      case 'cancelled':
+        return t('terminatedPlural');
+      default:
+        return type;
     }
   };
 
@@ -225,7 +253,8 @@ const TicketsScreen = ({ navigation }) => {
           onPress: async () => {
             try {
               await bookingService.updateBookingStatus(booking.id, 'used');
-              Alert.alert(t('success'), t('ticketUsed'));
+              await recordTicketActivation(booking.id);
+              Alert.alert(t('success'), t('ticketActivated'));
               loadBookings();
 
               // Dopo l'uso mostra la list view con i punti video
@@ -239,33 +268,6 @@ const TicketsScreen = ({ navigation }) => {
             } catch (error) {
               Alert.alert(t('error'), t('ticketUseError'));
               console.error('Error using ticket:', error);
-            }
-          }
-        },
-      ]
-    );
-  };
-
-  const handleDeleteTicket = async (booking) => {
-    if (booking.status !== 'used') {
-      Alert.alert('Errore', 'Il ticket deve essere utilizzato prima di poter essere eliminato.');
-      return;
-    }
-    Alert.alert(
-      'Elimina Ticket',
-      `Sei sicuro di voler eliminare il ticket per ${booking.serviceName}?`,
-      [
-        { text: 'Annulla', style: 'cancel' },
-        {
-          text: 'Elimina',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await bookingService.cancelBooking(booking.id);
-              Alert.alert('Successo', 'Ticket eliminato con successo');
-              loadBookings();
-            } catch (error) {
-              Alert.alert('Errore', 'Impossibile eliminare il ticket');
             }
           }
         },
@@ -339,7 +341,7 @@ const TicketsScreen = ({ navigation }) => {
             }}
           >
             <Text style={filterType === 'all' ? styles.filterActiveText : styles.filterText}>
-              {t('all')}
+              {getFilterLabel('all')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -365,7 +367,7 @@ const TicketsScreen = ({ navigation }) => {
             }}
           >
             <Text style={filterType === 'confirmed' ? styles.filterActiveText : styles.filterText}>
-              {t('active')}
+              {getFilterLabel('confirmed')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -391,7 +393,7 @@ const TicketsScreen = ({ navigation }) => {
             }}
           >
             <Text style={filterType === 'used' ? styles.filterActiveText : styles.filterText}>
-              {t('used')}
+              {getFilterLabel('used')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -417,7 +419,7 @@ const TicketsScreen = ({ navigation }) => {
             }}
           >
             <Text style={filterType === 'cancelled' ? styles.filterActiveText : styles.filterText}>
-              {t('cancelled')}
+              {getFilterLabel('cancelled')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -437,7 +439,7 @@ const TicketsScreen = ({ navigation }) => {
             <Text style={styles.emptyStateText}>
               {filterType === 'all'
                 ? t('noTicketsYet')
-                : t('noTicketsStatus', { status: getStatusText(filterType).toLowerCase() })
+                : t('noTicketsStatus', { status: getFilterLabel(filterType).toLowerCase() })
               }
             </Text>
           </View>
@@ -483,14 +485,6 @@ const TicketsScreen = ({ navigation }) => {
                     onPress={() => handleUseTicket(booking)}
                   >
                     <Text style={styles.useButtonText}>{t('useTicketButton')}</Text>
-                  </TouchableOpacity>
-                )}
-                {booking.status === 'used' && (
-                  <TouchableOpacity
-                    style={styles.deleteButton}
-                    onPress={() => handleDeleteTicket(booking)}
-                  >
-                    <Text style={styles.deleteButtonText}>Elimina</Text>
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity
@@ -584,20 +578,6 @@ const styles = StyleSheet.create({
     marginBottom: 15,
     position: 'relative',
   },
-  deleteButton: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    padding: 8,
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    zIndex: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 3,
-  },
   ticketHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -690,19 +670,6 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   useButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  deleteButton: {
-    flex: 1,
-    backgroundColor: '#a32121ff',
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  deleteButtonText: {
     color: '#fff',
     fontWeight: 'bold',
     fontSize: 14,

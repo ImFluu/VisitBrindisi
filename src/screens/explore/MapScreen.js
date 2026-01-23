@@ -16,7 +16,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
 import { VideoView, useVideoPlayer } from 'expo-video';
@@ -27,8 +27,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import GOOGLE_MAPS_APIKEY from '../../config/maps';
+import { fetchBookingsSuccess } from '../../store/slices/bookingSlice';
+import { bookingService } from '../../services/bookingService';
 import { useTutorial } from '../../context/TutorialContext';
 import { VIDEO_POINTS, MOCK_DATA } from '../../utils/constants';
+import { syncTicketExpirations } from '../../utils/ticketActivation';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const UNLOCKED_VIDEOS_KEY = 'unlockedVideoIds';
@@ -112,6 +115,7 @@ const MapScreen = ({ navigation }) => {
   const route = useRoute();
   const { type, fromTickets, selectedLocationId, autoNavigate, showVideos, unlockVideoId } = route.params || {};
   const { t } = useTranslation();
+  const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
   const offsetAnim = useRef(new Animated.Value(0)).current;
   const toggleAnim = useRef(new Animated.Value(0)).current;
@@ -286,6 +290,30 @@ const MapScreen = ({ navigation }) => {
       console.log('Clear unlocks error:', error);
     });
   }, [bookings, hasActiveTicket]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const syncExpirations = async () => {
+      if (!bookings?.length) return;
+      const { updatedBookings, expiredBookingIds, didExpire } = await syncTicketExpirations(bookings);
+      if (!isMounted) return;
+      if (expiredBookingIds.length > 0) {
+        await Promise.all(
+          expiredBookingIds.map(bookingId =>
+            bookingService.updateBookingStatus(bookingId, 'cancelled')
+              .catch(error => console.log('Expire ticket error:', error))
+          )
+        );
+      }
+      if (didExpire) {
+        dispatch(fetchBookingsSuccess(updatedBookings));
+      }
+    };
+    syncExpirations();
+    return () => {
+      isMounted = false;
+    };
+  }, [bookings, dispatch]);
 
   useEffect(() => {
     if (unlockVideoId === undefined || unlockVideoId === null) return;
