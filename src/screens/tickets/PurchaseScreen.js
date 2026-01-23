@@ -13,8 +13,32 @@ import * as WebBrowser from 'expo-web-browser';
 import Button from '../../components/ui/Button';
 import { createPaymentAttempt, getPaymentStatus } from '../../services/paymentsApi';
 import { bookingService } from '../../services/bookingService';
+import { savePaymentRecord } from '../../services/paymentStorageService';
 import { useDispatch, useSelector } from 'react-redux';
 import { addBooking } from '../../store/slices/bookingSlice';
+
+const buildUsageDates = (dateValue, timeValue) => {
+  if (!dateValue) {
+    return { usedAt: null, useDay: null };
+  }
+
+  const baseDate = new Date(dateValue);
+  if (Number.isNaN(baseDate.getTime())) {
+    return { usedAt: null, useDay: null };
+  }
+
+  let usedAtDate = new Date(baseDate);
+  if (typeof timeValue === 'string' && timeValue.includes(':')) {
+    const [hours, minutes] = timeValue.split(':').map(Number);
+    if (!Number.isNaN(hours) && !Number.isNaN(minutes)) {
+      usedAtDate.setHours(hours, minutes, 0, 0);
+    }
+  }
+
+  const usedAt = usedAtDate.toISOString();
+  const useDay = usedAt.slice(0, 10);
+  return { usedAt, useDay };
+};
 
 const PurchaseScreen = ({ route, navigation }) => {
   const { item, selectedDate, selectedTime, menuItems } = route.params;
@@ -24,12 +48,13 @@ const PurchaseScreen = ({ route, navigation }) => {
   const [paymentStatusText, setPaymentStatusText] = useState('');
   const pollingRef = useRef(false);
   const resultNotifiedRef = useRef(false);
+  const savedPaymentRef = useRef(false);
   const metadataRef = useRef(null);
   const user = useSelector(state => state.auth.user);
 
   const totalAmount = menuItems
-    ? menuItems.reduce((total, item) => total + item.price, 0)
-    : item.price;
+    ? menuItems.reduce((total, menuItem) => total + Number(menuItem.price || 0), 0)
+    : Number(item.price || 0);
 
   // Payment methods configuration
   const getPaymentMethods = () => {
@@ -79,6 +104,22 @@ const PurchaseScreen = ({ route, navigation }) => {
             setPaymentStatusText('Pagamento confermato');
             if (!resultNotifiedRef.current) {
               resultNotifiedRef.current = true;
+              if (!savedPaymentRef.current && user?.id) {
+                const { usedAt, useDay } = buildUsageDates(selectedDate, selectedTime);
+                try {
+                  await savePaymentRecord({
+                    amount: totalAmount,
+                    userId: user.id,
+                    transactionId: attemptId,
+                    success: true,
+                    usedAt,
+                    useDay,
+                  });
+                  savedPaymentRef.current = true;
+                } catch (error) {
+                  console.warn('[pagopa] save payment failed', error.message);
+                }
+              }
               if (user?.id && metadataRef.current) {
                 try {
                   await bookingService.createBooking(
@@ -112,6 +153,22 @@ const PurchaseScreen = ({ route, navigation }) => {
             setPaymentStatusText('Pagamento non confermato / scaduto / annullato');
             if (!resultNotifiedRef.current) {
               resultNotifiedRef.current = true;
+              if (!savedPaymentRef.current && user?.id) {
+                const { usedAt, useDay } = buildUsageDates(selectedDate, selectedTime);
+                try {
+                  await savePaymentRecord({
+                    amount: totalAmount,
+                    userId: user.id,
+                    transactionId: attemptId,
+                    success: false,
+                    usedAt,
+                    useDay,
+                  });
+                  savedPaymentRef.current = true;
+                } catch (error) {
+                  console.warn('[pagopa] save payment failed', error.message);
+                }
+              }
               Alert.alert(
                 'Pagamento non confermato',
                 'Pagamento fallito, scaduto o annullato.'
@@ -130,8 +187,27 @@ const PurchaseScreen = ({ route, navigation }) => {
     }
 
     setPaymentStatusText('Pagamento non confermato / scaduto / annullato');
+    if (!resultNotifiedRef.current) {
+      resultNotifiedRef.current = true;
+      if (!savedPaymentRef.current && user?.id) {
+        const { usedAt, useDay } = buildUsageDates(selectedDate, selectedTime);
+        try {
+          await savePaymentRecord({
+            amount: totalAmount,
+            userId: user.id,
+            transactionId: attemptId,
+            success: false,
+            usedAt,
+            useDay,
+          });
+          savedPaymentRef.current = true;
+        } catch (error) {
+          console.warn('[pagopa] save payment failed', error.message);
+        }
+      }
+    }
     return false;
-  }, [navigation]);
+  }, [navigation, selectedDate, selectedTime, totalAmount, user]);
 
   const startPagoPaPayment = useCallback(async () => {
     setLoading(true);
@@ -174,7 +250,7 @@ const PurchaseScreen = ({ route, navigation }) => {
     } finally {
       setLoading(false);
     }
-  }, [item, totalAmount]);
+  }, [item, selectedDate, selectedTime, totalAmount, user]);
 
   const handlePaymentReturnUrl = useCallback(
     async (url) => {
@@ -212,7 +288,15 @@ const PurchaseScreen = ({ route, navigation }) => {
   const handleCardPayment = async () => {
     if (loading) return;
     setLoading(true);
+    const transactionId = `card-${Date.now()}`;
     try {
+      console.log('[card] starting payment', {
+        transactionId,
+        totalAmount,
+        userId: user?.id,
+        selectedDate,
+        selectedTime,
+      });
       setPaymentStatusText('Pagamento confermato');
       const noticeId = item.noticeId || item.id || item.name || 'notice';
       const metadata = {
@@ -224,10 +308,38 @@ const PurchaseScreen = ({ route, navigation }) => {
         time: selectedTime || '00:00',
         price: totalAmount,
       };
+      if (!savedPaymentRef.current && user?.id) {
+        const { usedAt, useDay } = buildUsageDates(selectedDate, selectedTime);
+        try {
+          console.log('[card] saving payment record', {
+            amount: totalAmount,
+            userId: user.id,
+            transactionId,
+            usedAt,
+            useDay,
+          });
+          await savePaymentRecord({
+            amount: totalAmount,
+            userId: user.id,
+            transactionId,
+            success: true,
+            usedAt,
+            useDay,
+          });
+          savedPaymentRef.current = true;
+          console.log('[card] payment record saved');
+        } catch (error) {
+          console.warn('[card] save payment failed', error.message);
+        }
+      }
       if (user?.id) {
+        console.log('[card] creating booking', {
+          attemptId: transactionId,
+          serviceId: metadata.serviceId,
+        });
         const savedBooking = await bookingService.createBooking(
           {
-            attemptId: `card-${Date.now()}`,
+            attemptId: transactionId,
             serviceId: metadata.serviceId,
             serviceName: metadata.serviceName,
             serviceType: metadata.serviceType,
@@ -238,6 +350,7 @@ const PurchaseScreen = ({ route, navigation }) => {
           },
           user
         );
+        console.log('[card] booking created', savedBooking?.id || savedBooking);
         dispatch(addBooking(savedBooking));
       }
       Alert.alert('Pagamento confermato', 'Pagamento completato con successo.', [

@@ -1,10 +1,27 @@
 import { firebaseAuthService } from './firebaseAuthService';
-import { API_BASE_URL } from '../config/api';
+import app from '../config/firebase';
+import auth from '@react-native-firebase/auth';
 
-const request = async (path, options = {}) => {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+const FUNCTIONS_REGION = 'europe-central2';
+
+const getFunctionsBaseUrl = () => {
+  const projectId = app?.options?.projectId;
+  if (!projectId) {
+    throw new Error('Firebase projectId non disponibile');
+  }
+  return `https://${FUNCTIONS_REGION}-${projectId}.cloudfunctions.net`;
+};
+
+const requestFunction = async (functionName, options = {}) => {
+  const baseUrl = getFunctionsBaseUrl();
+  const token = await auth().currentUser?.getIdToken();
+  if (!token) {
+    throw new Error('Utente non autenticato');
+  }
+  const response = await fetch(`${baseUrl}/${functionName}`, {
     headers: {
       'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
       ...(options.headers || {}),
     },
     ...options,
@@ -27,18 +44,17 @@ const getCurrentUserOrThrow = (userOverride) => {
 
 export const bookingService = {
   async getBookings(userOverride) {
-    const user = getCurrentUserOrThrow(userOverride);
-    return request(`/bookings?userId=${encodeURIComponent(user.id)}`);
+    getCurrentUserOrThrow(userOverride);
+    return requestFunction('getBookings', { method: 'GET' });
   },
 
   async createBooking(bookingData, userOverride) {
-    const user = getCurrentUserOrThrow(userOverride);
+    getCurrentUserOrThrow(userOverride);
     const payload = {
       ...bookingData,
-      userId: user.id,
       status: bookingData.status || 'confirmed',
     };
-    return request('/bookings', {
+    return requestFunction('createBooking', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -46,16 +62,17 @@ export const bookingService = {
 
   async updateBookingStatus(bookingId, status) {
     getCurrentUserOrThrow();
-    return request(`/bookings/${encodeURIComponent(bookingId)}`, {
+    return requestFunction('updateBookingStatus', {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ bookingId, status }),
     });
   },
 
   async cancelBooking(bookingId) {
     getCurrentUserOrThrow();
-    return request(`/bookings/${encodeURIComponent(bookingId)}`, {
+    return requestFunction('cancelBooking', {
       method: 'DELETE',
+      body: JSON.stringify({ bookingId }),
     });
   },
 };
