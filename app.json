@@ -3,6 +3,7 @@
     "name": "Visit Brindisi Montagna",
     "slug": "visit-brindisi-montagna",
     "version": "1.0.0",
+    "scheme": "visitbrindisi",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -16,23 +17,32 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com..app",
-      "merchantId": "merchant.com.visit-brindisi-montagna",
-      "applePay": {
-        "merchantId": "merchant.com.visit-brindisi-montagna"
-      },
+      "bundleIdentifier": "com.ihorizon.visitibrindisiios",
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "usesAppleSignIn": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "L'app usa la tua posizione per mostrarti cosa c'è vicino e per la navigazione."
+        "NSLocationWhenInUseUsageDescription": "L'app utilizza la tua posizione per mostrarti cosa c'è vicino e per la navigazione.",
+        "NSCameraUsageDescription": "La fotocamera serve per scansionare i QR code dei ticket."
       }
     },
     "android": {
+      "versionCode": 2,
       "permissions": [
         "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION"
+        "ACCESS_COARSE_LOCATION",
+        "INTERNET",
+        "CAMERA"
       ],
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/images/logo.png",
         "backgroundColor": "#ffffff"
+      },
+      "package": "com.ihorizon.visitbrindisiandroid",
+      "googleServicesFile": "./google-services.json",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyBlUvWwXXn8UedtHGt9E5SrqgD76YcpyOs"
+        }
       }
     },
     "web": {
@@ -41,7 +51,35 @@
     "plugins": [
       "expo-asset",
       "expo-font",
-      "expo-apple-pay"
-    ]
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static"
+          }
+        }
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.802288013749-9sin77evkgtipo1jhoe8k6k3o9232frn"
+        }
+      ],
+      "expo-web-browser",
+      "expo-camera",
+      "expo-video"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e104a016-aabc-46e4-9446-6f28fac14033"
+      },
+      "apiBaseUrl": "http://192.168.1.45:3001/api",
+      "googleAuth": {
+        "iosClientId": "802288013749-9sin77evkgtipo1jhoe8k6k3o9232frn.apps.googleusercontent.com",
+        "androidClientId": "802288013749-et85ffr8ojhh7hdrg87od48jmrjb8er5.apps.googleusercontent.com",
+        "webClientId": "802288013749-gg7ipg9hvduigosj6csl548d0p64p4ak.apps.googleusercontent.com",
+        "expoClientId": "802288013749-gg7ipg9hvduigosj6csl548d0p64p4ak.apps.googleusercontent.com"
+      }
+    }
   }
 }

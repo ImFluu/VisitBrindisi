@@ -16,6 +16,7 @@ import { logout } from '../../store/slices/authSlice';
 import { toggleDarkMode } from '../../store/slices/darkModeSlice';
 import LanguageSelector from '../../components/ui/LanguageSelector';
 import i18n from '../../utils/i18n';
+import { firebaseAuthService } from '../../services/firebaseAuthService';
 
 const SettingsScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -39,7 +40,14 @@ const SettingsScreen = ({ navigation }) => {
         {
           text: t('logout'),
           style: 'destructive',
-          onPress: () => dispatch(logout())
+          onPress: async () => {
+            try {
+              await firebaseAuthService.logout();
+              dispatch(logout());
+            } catch (error) {
+              Alert.alert('Errore', error?.message || 'Logout fallito');
+            }
+          }
         },
       ]
     );

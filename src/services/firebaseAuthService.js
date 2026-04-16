@@ -1,300 +1,184 @@
-import { auth } from '../config/firebase';
-import {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged,
-  updateProfile,
-  GoogleAuthProvider,
-  FacebookAuthProvider,
-  OAuthProvider,
-  signInWithCredential,
-  sendEmailVerification,
-  EmailAuthProvider,
-  reauthenticateWithCredential,
-  updatePassword,
-} from 'firebase/auth';
-import * as Google from 'expo-auth-session/providers/google';
-import * as Facebook from 'expo-auth-session/providers/facebook';
+import auth from '@react-native-firebase/auth';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
+
+
+const mapUser = (user) => {
+  if (!user) return null;
+  const [firstName = '', lastName = ''] = (user.displayName || '').split(' ');
+  return {
+    id: user.uid,
+    email: user.email,
+    name: firstName,
+    surname: lastName,
+    createdAt: user.metadata?.creationTime,
+    language: 'it',
+  };
+};
 
 export const firebaseAuthService = {
-  // Login user
   async login(email, password) {
     try {
-      console.log('Firebase Auth Service: Attempting login with email:', email);
-      console.log('Firebase Auth Service: Current auth instance:', auth.app.name);
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const user = userCredential.user;
-      console.log('Firebase Auth Service: Login successful for user:', user.email, 'UID:', user.uid);
-      console.log('Firebase Auth Service: User displayName:', user.displayName);
-      return {
-        success: true,
-        user: {
-          id: user.uid,
-          email: user.email,
-          name: user.displayName?.split(' ')[0] || '',
-          surname: user.displayName?.split(' ')[1] || '',
-          createdAt: user.metadata.creationTime,
-          language: 'it', // Default
-        },
-      };
+      const credential = await auth().signInWithEmailAndPassword(email, password);
+      return { user: mapUser(credential.user) };
     } catch (error) {
-      console.error('Firebase Auth Service: Login error code:', error.code, 'message:', error.message);
-      console.error('Firebase Auth Service: Full error object:', error);
       throw new Error(this.getErrorMessage(error.code));
     }
   },
 
-  // Register user
   async register(userData) {
+    const { email, password, name = '', surname = '' } = userData;
     try {
-      const { email, password, name, surname } = userData;
-      console.log('Firebase Auth Service: Attempting registration with email:', email, 'name:', name, 'surname:', surname);
-      console.log('Firebase Auth Service: Current auth instance:', auth.app.name);
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      const user = userCredential.user;
-      console.log('Firebase Auth Service: User created successfully, UID:', user.uid, 'email:', user.email);
-
-      // Update display name
-      await updateProfile(user, {
-        displayName: `${name} ${surname}`,
-      });
-      console.log('Firebase Auth Service: User profile updated with displayName:', `${name} ${surname}`);
-
-      return {
-        success: true,
-        user: {
-          id: user.uid,
-          email: user.email,
-          name,
-          surname,
-          createdAt: user.metadata.creationTime,
-          language: 'it',
-        },
-      };
+      const cred = await auth().createUserWithEmailAndPassword(email, password);
+      await cred.user.updateProfile({ displayName: `${name} ${surname}`.trim() });
+      return { user: mapUser(cred.user) };
     } catch (error) {
-      console.error('Firebase Auth Service: Registration error code:', error.code, 'message:', error.message);
-      console.error('Firebase Auth Service: Full error object:', error);
       throw new Error(this.getErrorMessage(error.code));
     }
   },
 
-  // Logout user
   async logout() {
-    try {
-      console.log('Firebase Auth Service: Attempting logout');
-      await signOut(auth);
-      console.log('Firebase Auth Service: Logout successful');
-    } catch (error) {
-      console.error('Firebase Auth Service: Logout error:', error.message);
-      throw new Error('Errore durante il logout');
-    }
+    await auth().signOut();
+    return { success: true };
   },
 
-  // Get current user
   getCurrentUser() {
-    const currentUser = auth.currentUser;
-    console.log('Firebase Auth Service: Current user:', currentUser ? { uid: currentUser.uid, email: currentUser.email, displayName: currentUser.displayName } : 'No user logged in');
-    return currentUser;
+    return mapUser(auth().currentUser);
   },
 
-  // Listen to auth state changes
   onAuthStateChange(callback) {
-    console.log('Firebase Auth Service: Setting up auth state listener');
-    return onAuthStateChanged(auth, (user) => {
-      console.log('Firebase Auth Service: Auth state changed, user:', user ? { uid: user.uid, email: user.email, displayName: user.displayName } : 'No user');
-      callback(user);
+    const unsubscribe = auth().onAuthStateChanged((user) => {
+      callback(mapUser(user));
     });
+    return unsubscribe;
   },
 
-  // Sign in with Google
-  async signInWithGoogle() {
-    try {
-      const [request, response, promptAsync] = Google.useAuthRequest({
-        androidClientId: 'YOUR_ANDROID_CLIENT_ID',
-        iosClientId: 'YOUR_IOS_CLIENT_ID',
-        webClientId: 'YOUR_WEB_CLIENT_ID',
-      });
-
-      if (response?.type === 'success') {
-        const { id_token } = response.params;
-        const credential = GoogleAuthProvider.credential(id_token);
-        const userCredential = await signInWithCredential(auth, credential);
-        const user = userCredential.user;
-        return {
-          success: true,
-          user: {
-            id: user.uid,
-            email: user.email,
-            name: user.displayName?.split(' ')[0] || '',
-            surname: user.displayName?.split(' ')[1] || '',
-            language: 'it',
-          },
-        };
-      }
-    } catch (error) {
-      throw new Error(this.getErrorMessage(error.code));
-    }
-  },
-
-  // Sign in with Facebook
-  async signInWithFacebook() {
-    try {
-      await Facebook.initializeAsync({
-        appId: 'YOUR_FACEBOOK_APP_ID',
-      });
-      const result = await Facebook.logInWithReadPermissionsAsync({
-        permissions: ['public_profile', 'email'],
-      });
-      if (result.type === 'success') {
-        const credential = FacebookAuthProvider.credential(result.token);
-        const userCredential = await signInWithCredential(auth, credential);
-        const user = userCredential.user;
-        return {
-          success: true,
-          user: {
-            id: user.uid,
-            email: user.email,
-            name: user.displayName?.split(' ')[0] || '',
-            surname: user.displayName?.split(' ')[1] || '',
-            language: 'it',
-          },
-        };
-      }
-    } catch (error) {
-      throw new Error('Errore login Facebook');
-    }
-  },
-
-  // Sign in with Apple
-  async signInWithApple() {
-    try {
-      const credential = await AppleAuthentication.signInAsync({
-        requestedScopes: [
-          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-          AppleAuthentication.AppleAuthenticationScope.EMAIL,
-        ],
-      });
-      const { identityToken } = credential;
-      const provider = new OAuthProvider('apple.com');
-      const authCredential = provider.credential({
-        idToken: identityToken,
-      });
-      const userCredential = await signInWithCredential(auth, authCredential);
-      const user = userCredential.user;
-      return {
-        success: true,
-        user: {
-          id: user.uid,
-          email: user.email,
-          name: user.displayName?.split(' ')[0] || '',
-          surname: user.displayName?.split(' ')[1] || '',
-          language: 'it',
-        },
-      };
-    } catch (error) {
-      throw new Error('Errore login Apple');
-    }
-  },
-
-  // Update user profile
   async updateProfile(profileData) {
-    try {
-      const user = auth.currentUser;
-      if (!user) {
-        throw new Error('Nessun utente autenticato');
-      }
-
-      const { name, surname } = profileData;
-      const displayName = `${name} ${surname}`.trim();
-
-      console.log('Firebase Auth Service: Updating profile for user:', user.uid, 'with displayName:', displayName);
-
-      await updateProfile(user, {
-        displayName,
-      });
-
-      console.log('Firebase Auth Service: Profile updated successfully');
-
-      // Reload user to get updated data
-      await user.reload();
-      const updatedUser = auth.currentUser;
-
-      return {
-        success: true,
-        user: {
-          id: updatedUser.uid,
-          email: updatedUser.email,
-          name: updatedUser.displayName?.split(' ')[0] || '',
-          surname: updatedUser.displayName?.split(' ')[1] || '',
-          createdAt: updatedUser.metadata.creationTime,
-          language: 'it', // Default
-        },
-      };
-    } catch (error) {
-      console.error('Firebase Auth Service: Update profile error code:', error.code, 'message:', error.message);
-
-      if (error.code === 'auth/requires-recent-login') {
-        throw new Error('Sessione scaduta. Effettua nuovamente il login per aggiornare il profilo.');
-      }
-
-      throw new Error(this.getErrorMessage(error.code) || 'Errore aggiornamento profilo');
+    const user = auth().currentUser;
+    if (!user) {
+      throw new Error('Utente non autenticato');
     }
+    const { name = '', surname = '' } = profileData;
+    const displayName = `${name} ${surname}`.trim();
+    await user.updateProfile({ displayName });
+    await user.reload();
+    return { user: mapUser(auth().currentUser) };
   },
 
-  // Change password
-  async changePassword(passwordData) {
-    try {
-      const user = auth.currentUser;
-      if (!user) {
-        throw new Error('Nessun utente autenticato');
-      }
-
-      const { currentPassword, newPassword } = passwordData;
-
-      // Re-authenticate user with current password
-      const credential = EmailAuthProvider.credential(user.email, currentPassword);
-      await reauthenticateWithCredential(user, credential);
-
-      // Update password
-      await updatePassword(user, newPassword);
-
-      console.log('Firebase Auth Service: Password changed successfully');
-
-      return {
-        success: true,
-        message: 'Password cambiata con successo',
-      };
-    } catch (error) {
-      console.error('Firebase Auth Service: Change password error code:', error.code, 'message:', error.message);
-
-      if (error.code === 'auth/wrong-password') {
-        throw new Error('Password attuale errata');
-      } else if (error.code === 'auth/weak-password') {
-        throw new Error('La nuova password è troppo debole');
-      } else if (error.code === 'auth/requires-recent-login') {
-        throw new Error('Sessione scaduta. Effettua nuovamente il login per cambiare la password.');
-      }
-
-      throw new Error(this.getErrorMessage(error.code) || 'Errore cambio password');
+  async changePassword(currentPassword, newPassword) {
+    const user = auth().currentUser;
+    if (!user || !user.email) {
+      throw new Error('Utente non autenticato');
     }
+    const credential = auth.EmailAuthProvider.credential(user.email, currentPassword);
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
+    return { success: true };
   },
 
-  // Send email verification
   async sendEmailVerification() {
-    try {
-      const user = auth.currentUser;
-      if (user && !user.emailVerified) {
-        await sendEmailVerification(user);
-        return { success: true, message: 'Email di verifica inviata' };
-      }
-    } catch (error) {
-      throw new Error('Errore invio email verifica');
+    const user = auth().currentUser;
+    if (user && !user.emailVerified) {
+      await user.sendEmailVerification();
+      return { success: true, message: 'Email di verifica inviata' };
     }
+    return { success: true };
   },
 
-  // Helper to get user-friendly error messages
+  async signInWithGoogle({ idToken, accessToken } = {}) {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    const signInResult = await GoogleSignin.signIn();
+    idToken = signInResult.data?.idToken;
+    if (!idToken) {
+      idToken = signInResult.idToken;
+    }
+    if (!idToken) {
+      throw new Error('No ID token found');
+    }
+    const googleCredential = auth.GoogleAuthProvider.credential(signInResult.data.idToken);
+    return auth().signInWithCredential(googleCredential);
+  },
+
+  async onGoogleButtonPress() {
+
+  },
+
+  async signInWithFacebook() {
+    throw new Error('Facebook login not available.');
+    const result = await LoginManager.logInWithPermissions(['public_profile', 'email']);
+
+    if (result.isCancelled) {
+      throw 'User cancelled the login process';
+    }
+
+    // Once signed in, get the users AccessToken
+    const data = await AccessToken.getCurrentAccessToken();
+
+    if (!data) {
+      throw 'Something went wrong obtaining access token';
+    }
+
+    // Create a Firebase credential with the AccessToken
+    const facebookCredential = FacebookAuthProvider.credential(data.accessToken);
+
+    // Sign-in the user with the credential
+    return signInWithCredential(getAuth(), facebookCredential);
+  },
+
+  async signInWithApple() {
+    // try {
+    //   const isAvailable = await AppleAuthentication.isAvailableAsync();
+    //   if (!isAvailable) {
+    //     throw new Error('Login Apple non disponibile su questo dispositivo');
+    //   }
+    //   const rawNonce = Crypto.randomUUID();
+    //   const hashedNonce = await Crypto.digestStringAsync(
+    //     Crypto.CryptoDigestAlgorithm.SHA256,
+    //     rawNonce
+    //   );
+    //   const state = Crypto.randomUUID();
+
+    //   const apple = await AppleAuthentication.signInAsync({
+    //     requestedScopes: [
+    //       AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+    //       AppleAuthentication.AppleAuthenticationScope.EMAIL,
+    //     ],
+    //     state,
+    //     nonce: hashedNonce,
+    //   });
+
+    //   if (!apple.identityToken) {
+    //     throw new Error('Token Apple non ricevuto');
+    //   }
+
+    //   const provider = new auth.OAuthProvider('apple.com');
+    //   const credential = provider.credential({
+    //     idToken: apple.identityToken,
+    //     rawNonce,
+    //   });
+
+    //   const result = await auth().signInWithCredential(credential);
+    //   return { user: mapUser(result.user) };
+    // } catch (error) {
+    //   if (error?.code === 'ERR_CANCELED') {
+    //     throw new Error('Login annullato');
+    //   }
+    //   throw new Error(error?.message || 'Login Apple fallito');
+    // }
+    // Start the sign-in request
+    const appleAuthRequestResponse = await appleAuth.performRequest({
+      requestedOperation: appleAuth.Operation.LOGIN,
+      requestedScopes: [appleAuth.Scope.FULL_NAME, appleAuth.Scope.EMAIL],
+    });
+    if (!appleAuthRequestResponse.identityToken) {
+      throw new Error('Apple Sign-In failed - no identify token returned');
+    }
+    const { identityToken, nonce } = appleAuthRequestResponse;
+    const appleCredential = AppleAuthProvider.credential(identityToken, nonce);
+    return signInWithCredential(getAuth(), appleCredential);
+  },
+
   getErrorMessage(errorCode) {
     switch (errorCode) {
       case 'auth/user-not-found':
@@ -302,7 +186,7 @@ export const firebaseAuthService = {
       case 'auth/wrong-password':
         return 'Password errata';
       case 'auth/email-already-in-use':
-        return 'Email già in uso';
+        return 'Email gia in uso';
       case 'auth/weak-password':
         return 'Password troppo debole';
       case 'auth/invalid-email':

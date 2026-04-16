@@ -1,6 +1,6 @@
 export const lightTheme = {
   colors: {
-    primary: '#2c3717ff', // Verde Scuro - Header, bottoni primari
+    primary: '#2b3617ff', // Verde Scuro - Header, bottoni primari
     primaryDark: '#557129', // Verde Intermedio - Stati hover, elementi interattivi
     secondary: '#6B7C4A', // Verde 3 - Bordi, separatori
     success: '#557129', // Verde Intermedio - Stati di successo

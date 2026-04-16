@@ -61,21 +61,18 @@ const HomeScreen = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <ImageBackground
+        pointerEvents="none"
         source={require('../../../assets/images/castello.jpeg')}
-        style={styles.welcomeSection}
-        imageStyle={{ opacity: 0.91,
+        style={[styles.welcomeSection, StyleSheet.absoluteFillObject]}
+        imageStyle={{
+          opacity: 0.91,
           resizeMode: 'cover',
-          shadowColor: lightTheme.colors.black,
-          shadowOffset: { width: 10, height: 1.5 },
-          shadowOpacity: 1,
-          shadowRadius: 0,
-          elevation: -5,
         }}
       >
         <LinearGradient
           colors={['rgba(0,0,0,0.65)', 'transparent']}
           start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 0.4}}
+          end={{ x: 0, y: 0.4 }}
           style={styles.gradientOverlay}
         />
         <Image
@@ -156,16 +153,13 @@ const styles = StyleSheet.create({
   },
   welcomeSection: {
     position: 'absolute',
-    width: '100%',
-    height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex: 1,
+    zIndex: 0,
     overflow: 'hidden',
   },
   gradientOverlay: {
     ...StyleSheet.absoluteFillObject,
-    zIndex: 1,
   },
   logo: {
     width: '40%',
@@ -173,14 +167,15 @@ const styles = StyleSheet.create({
     resizeMode: 'contain',
     position: 'absolute',
     top: 50,
-    alignContent: 'center',
-    zIndex: 10000,
+    alignSelf: 'center',
+    zIndex: 1,
 
   },
   scrollView: {
+    flex: 1,
     position: 'relative',
-    zIndex: 2,
-    backgroundColor: 'transparent',
+    zIndex: 1,
+
   },
   firstSection: {
     padding: 20,

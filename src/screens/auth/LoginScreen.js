@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { loginStart, loginSuccess, loginFailure } from '../../store/slices/authSlice';
@@ -23,9 +23,24 @@ const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
+  const [isAppleAvailable, setIsAppleAvailable] = useState(false);
   const dispatch = useDispatch();
   const { loading } = useSelector(state => state.auth);
   const { t } = useTranslation();
+
+  useEffect(() => {
+    let isMounted = true;
+    if (Platform.OS === 'ios') {
+      AppleAuthentication.isAvailableAsync().then((available) => {
+        if (isMounted) {
+          setIsAppleAvailable(available);
+        }
+      });
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleLogin = async () => {
     // Validate form
@@ -44,6 +59,17 @@ const LoginScreen = ({ navigation }) => {
     } catch (error) {
       dispatch(loginFailure(error.message));
       Alert.alert('Errore', error.message || 'Credenziali non valide');
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    dispatch(loginStart());
+    try {
+      const authResult = await firebaseAuthService.signInWithGoogle();
+      dispatch(loginSuccess(authResult.user));
+    } catch (error) {
+      dispatch(loginFailure(error.message));
+      Alert.alert('Errore', error.message || 'Login Google fallito');
     }
   };
 
@@ -105,16 +131,7 @@ const LoginScreen = ({ navigation }) => {
         {/* Social login icons */}
         <View style={styles.socialLoginContainer}>
           <TouchableOpacity
-            onPress={async () => {
-              dispatch(loginStart());
-              try {
-                const result = await firebaseAuthService.signInWithGoogle();
-                dispatch(loginSuccess(result.user));
-              } catch (error) {
-                dispatch(loginFailure(error.message));
-                Alert.alert('Errore', error.message || 'Login Google fallito');
-              }
-            }}
+            onPress={handleGoogleLogin}
             disabled={loading}
             style={styles.socialIcon}
           >
@@ -136,22 +153,24 @@ const LoginScreen = ({ navigation }) => {
           >
             <Ionicons name="logo-facebook" size={40} color="#2E714A" />
           </TouchableOpacity>
-          <TouchableOpacity
-            onPress={async () => {
-              dispatch(loginStart());
-              try {
-                const result = await firebaseAuthService.signInWithApple();
-                dispatch(loginSuccess(result.user));
-              } catch (error) {
-                dispatch(loginFailure(error.message));
-                Alert.alert('Errore', error.message || 'Login Apple fallito');
-              }
-            }}
-            disabled={loading}
-            style={styles.socialIcon}
-          >
-            <Ionicons name="logo-apple" size={40} color="#2E714A" />
-          </TouchableOpacity>
+          {isAppleAvailable ? (
+            <TouchableOpacity
+              onPress={async () => {
+                dispatch(loginStart());
+                try {
+                  const result = await firebaseAuthService.signInWithApple();
+                  dispatch(loginSuccess(result.user));
+                } catch (error) {
+                  dispatch(loginFailure(error.message));
+                  Alert.alert('Errore', error.message || 'Login Apple fallito');
+                }
+              }}
+              disabled={loading}
+              style={styles.socialIcon}
+            >
+              <Ionicons name="logo-apple" size={40} color="#2E714A" />
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <View style={styles.footer}>

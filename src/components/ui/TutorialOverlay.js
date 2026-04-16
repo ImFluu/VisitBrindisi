@@ -213,6 +213,7 @@ const TutorialOverlay = () => {
 
   const handleFinish = () => {
     dispatch(setTutorialCompleted(true));
+    navigation.navigate('MainTabs', { screen: 'Home' });
   };
 
 

@@ -1,24 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  RefreshControl,
-  Alert,
-  Animated,
-  Easing,
-} from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, Alert, Animated, Easing, Platform} from 'react-native';
+// import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { Audio } from 'expo-av';
+import { VideoView, useVideoPlayer } from 'expo-video';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   fetchBookingsStart,
   fetchBookingsSuccess,
   fetchBookingsFailure
 } from '../../store/slices/bookingSlice';
 import { bookingService } from '../../services/bookingService';
+import { recordTicketActivation, syncTicketExpirations } from '../../utils/ticketActivation';
+// import { createNewMockTicket, getOrCreateMockTicket, isMockTicket, saveMockTicket } from '../../utils/mockTicket';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import AttractionsScreen from '../explore/AttractionsScreen';
@@ -26,39 +22,182 @@ import MapScreen from '../explore/MapScreen';
 import { useTutorial } from '../../context/TutorialContext';
 import { lightTheme } from '../../styles/theme';
 
+const TicketVideoPlayer = ({ source, label }) => {
+  const videoViewRef = useRef(null);
+  const player = useVideoPlayer(source, (playerInstance) => {
+    playerInstance.muted = false;
+    playerInstance.volume = 1.0;
+    playerInstance.playbackRate = 1.0;
+    playerInstance.loop = false;
+  });
+  const [isPlaying, setIsPlaying] = useState(false);
+  const IOS_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX ?? 1;
+  const ANDROID_INTERRUPTION_MODE = Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX ?? 1;
+
+  useEffect(() => {
+    Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      staysActiveInBackground: false,
+      playsInSilentModeIOS: true,
+      shouldDuckAndroid: false,
+      playThroughEarpieceAndroid: false,
+      interruptionModeIOS: IOS_INTERRUPTION_MODE,
+      interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const statusSub = player.addListener('statusChange', ({ status, error }) => {
+      if (status === 'error') {
+        console.log('Ticket video error:', error);
+        Alert.alert('Errore', 'Non è stato possibile riprodurre il video.');
+      }
+    });
+    const playingSub = player.addListener('playingChange', ({ isPlaying: playing }) => {
+      setIsPlaying(playing);
+    });
+    const endSub = player.addListener('playToEnd', () => {
+      player.pause();
+      player.currentTime = 0;
+      setIsPlaying(false);
+    });
+    return () => {
+      statusSub.remove();
+      playingSub.remove();
+      endSub.remove();
+    };
+  }, [player]);
+
+  const togglePlay = async () => {
+    try {
+      if (!videoViewRef.current) return;
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: false,
+        staysActiveInBackground: false,
+        playsInSilentModeIOS: true,
+        shouldDuckAndroid: false,
+        playThroughEarpieceAndroid: false,
+        interruptionModeIOS: IOS_INTERRUPTION_MODE,
+        interruptionModeAndroid: ANDROID_INTERRUPTION_MODE,
+      });
+      player.muted = false;
+      player.volume = 1.0;
+      player.playbackRate = 1.0;
+      player.currentTime = 0;
+      player.play();
+      await videoViewRef.current?.enterFullscreen();
+    } catch (error) {
+      console.log('Ticket video error:', error);
+      Alert.alert('Errore', 'Impossibile avviare il video del ticket.');
+    }
+  };
+
+  const handleFullscreenExit = () => {
+    try {
+      player.pause();
+      player.currentTime = 0;
+      setIsPlaying(false);
+    } catch (error) {
+      console.log('Ticket video stop error:', error);
+    }
+  };
+
+  return (
+    <TouchableOpacity style={styles.videoSection} onPress={togglePlay}>
+      <VideoView
+        ref={videoViewRef}
+        player={player}
+        style={styles.videoPlayer}
+        contentFit="contain"
+        nativeControls
+        fullscreenOptions={{ enable: false }}
+        onFullscreenExit={handleFullscreenExit}
+      />
+      <View style={styles.videoOverlay}>
+        <Ionicons
+          name={isPlaying ? 'pause-circle' : 'play-circle'}
+          size={42}
+          color="#6B7C4A"
+        />
+        <Text style={styles.qrText}>{label}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+};
+
 
 const TicketsScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [filterType, setFilterType] = useState('all');
   const dispatch = useDispatch();
   const { bookings } = useSelector(state => state.bookings);
+  const user = useSelector(state => state.auth.user);
   const filterAnim = useRef(new Animated.Value(0)).current;
-  const [filterButtonWidths, setFilterButtonWidths] = useState([0, 0, 0, 0]);
+  const FILTER_GAP = 12;
+  const fallbackLayouts = [
+    { width: 78, x: 0 },
+    { width: 78, x: 78 + FILTER_GAP },
+    { width: 92, x: 78 + FILTER_GAP + 78 + FILTER_GAP },
+    {
+      width: 100,
+      x: 78 + FILTER_GAP + 78 + FILTER_GAP + 92 + FILTER_GAP
+    },
+  ];
+  const [filterLayouts, setFilterLayouts] = useState(fallbackLayouts);
 
   const { t } = useTranslation();
   const { registerElement } = useTutorial();
   const ticketsTabRef = useRef(null);
+  // const mockUpdateInProgress = useRef(false);
 
   useEffect(() => {
-    loadBookings();
     registerElement('ticketsTab', ticketsTabRef);
   }, []);
 
 
-  const loadBookings = async () => {
+  const loadBookings = useCallback(async () => {
     setRefreshing(true);
     dispatch(fetchBookingsStart());
 
     try {
-      const result = await bookingService.getBookings();
-      dispatch(fetchBookingsSuccess(result));
+      // const mockTicket = await getOrCreateMockTicket();
+      const result = await bookingService.getBookings(user);
+      const bookingsList = Array.isArray(result) ? result : (result?.bookings || []);
+      // const mergedBookings = [mockTicket, ...bookingsList];
+      const { updatedBookings, expiredBookingIds } = await syncTicketExpirations(bookingsList);
+
+      if (expiredBookingIds.length > 0) {
+        await Promise.all(
+          expiredBookingIds.map(bookingId =>
+            // isMockTicket({ id: bookingId })
+            //   ? saveMockTicket({ ...mockTicket, status: 'cancelled' })
+            //   :
+            bookingService.updateBookingStatus(bookingId, 'cancelled')
+              .catch(error => console.log('Expire ticket error:', error))
+          )
+        );
+      }
+
+      dispatch(fetchBookingsSuccess(updatedBookings));
     } catch (error) {
+      // try {
+      //   const mockTicket = await getOrCreateMockTicket();
+      //   dispatch(fetchBookingsSuccess([mockTicket]));
+      // } catch (mockError) {
+      //   dispatch(fetchBookingsFailure(error.message));
+      // }
       dispatch(fetchBookingsFailure(error.message));
       // Alert.alert('Nessun ticket disponibile', 'Non hai ancora acquistato nessun ticket.');
     } finally {
       setRefreshing(false);
     }
-  };
+  }, [dispatch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadBookings();
+    }, [loadBookings])
+  );
 
   const getFilterIndex = (type) => {
     if (type === 'all') return 0;
@@ -70,6 +209,7 @@ const TicketsScreen = ({ navigation }) => {
 
   const filteredBookings = bookings.filter(booking => {
     if (!booking) return false;
+    // if (isMockTicket(booking) && booking.status === 'cancelled') return false;
     if (filterType === 'all') return true;
     return booking.status === filterType;
   });
@@ -79,7 +219,7 @@ const TicketsScreen = ({ navigation }) => {
       case 'confirmed':
         return '#4CAF50';
       case 'used':
-        return '#007AFF';
+        return '#e5be01';
       case 'cancelled':
         return '#FF3B30';
       default:
@@ -94,11 +234,26 @@ const TicketsScreen = ({ navigation }) => {
       case 'used':
         return t('used');
       case 'cancelled':
-        return t('cancelled');
+        return t('terminated');
       case 'expired':
         return t('expired');
       default:
         return status;
+    }
+  };
+
+  const getFilterLabel = (type) => {
+    switch (type) {
+      case 'all':
+        return t('all');
+      case 'confirmed':
+        return t('active');
+      case 'used':
+        return t('used');
+      case 'cancelled':
+        return t('terminatedPlural');
+      default:
+        return type;
     }
   };
 
@@ -112,21 +267,29 @@ const TicketsScreen = ({ navigation }) => {
           text: 'Utilizza',
           onPress: async () => {
             try {
-              await bookingService.updateBookingStatus(booking.id, 'used');
-              Alert.alert(t('success'), t('ticketUsed'));
+              // if (isMockTicket(booking)) {
+              //   await saveMockTicket({ ...booking, status: 'used' });
+              //   dispatch(fetchBookingsSuccess(
+              //     bookings.map(item => item?.id === booking.id ? { ...booking, status: 'used' } : item)
+              //   ));
+              // } else {
+                await bookingService.updateBookingStatus(booking.id, 'used');
+              // }
+              await recordTicketActivation(booking.id);
+              Alert.alert(t('success'), t('ticketActivated'));
               loadBookings();
 
-              // Navigazione automatica alla mappa con navigazione avviata
-              // Timeout aumentato per dare tempo al GPS di inizializzarsi
+              // Dopo l'uso mostra la list view con i punti video
               setTimeout(() => {
                 navigation.navigate('Attrazioni', {
                   fromTickets: true,
-                  selectedLocationId: booking.locationId || booking.serviceId,
-                  autoNavigate: true
+                  viewMode: 'list',
+                  showVideos: true
                 });
-              }, 2500);
+              },1500);
             } catch (error) {
               Alert.alert(t('error'), t('ticketUseError'));
+              console.error('Error using ticket:', error);
             }
           }
         },
@@ -134,32 +297,24 @@ const TicketsScreen = ({ navigation }) => {
     );
   };
 
-  const handleDeleteTicket = async (booking) => {
-    if (booking.status !== 'used') {
-      Alert.alert('Errore', 'Il ticket deve essere utilizzato prima di poter essere eliminato.');
-      return;
-    }
-    Alert.alert(
-      'Elimina Ticket',
-      `Sei sicuro di voler eliminare il ticket per ${booking.serviceName}?`,
-      [
-        { text: 'Annulla', style: 'cancel' },
-        {
-          text: 'Elimina',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await bookingService.cancelBooking(booking.id);
-              Alert.alert('Successo', 'Ticket eliminato con successo');
-              loadBookings();
-            } catch (error) {
-              Alert.alert('Errore', 'Impossibile eliminare il ticket');
-            }
-          }
-        },
-      ]
-    );
-  };
+  // useEffect(() => {
+  //   if (!bookings?.length || mockUpdateInProgress.current) return;
+  //   const ensureMockTicket = async () => {
+  //     mockUpdateInProgress.current = true;
+  //     try {
+  //       const mockTicket = await getOrCreateMockTicket();
+  //       const existing = bookings.some(item => isMockTicket(item));
+  //       if (!existing) {
+  //         dispatch(fetchBookingsSuccess([mockTicket, ...bookings]));
+  //       }
+  //     } catch (error) {
+  //       console.log('Mock ticket init error:', error);
+  //     } finally {
+  //       mockUpdateInProgress.current = false;
+  //     }
+  //   };
+  //   ensureMockTicket();
+  // }, [bookings, dispatch]);
 
   const handleViewDetails = (booking) => {
     navigation.navigate('Details', {
@@ -171,6 +326,36 @@ const TicketsScreen = ({ navigation }) => {
     });
   };
 
+  // const handleResetMockTicket = async () => {
+  //   Alert.alert(
+  //     'Reset ticket mock',
+  //     'Vuoi davvero resettare il ticket mock?',
+  //     [
+  //       { text: t('cancel'), style: 'cancel' },
+  //       {
+  //         text: 'Reset',
+  //         style: 'destructive',
+  //         onPress: async () => {
+  //           try {
+  //             const mockTicket = await getOrCreateMockTicket();
+  //             const nextMockTicket = await createNewMockTicket();
+  //             await AsyncStorage.removeItem('@ticketActivationTimes');
+  //             await AsyncStorage.removeItem('unlockedVideoIds');
+  //             dispatch(fetchBookingsSuccess(
+  //               bookings
+  //                 .filter(item => !(item && isMockTicket(item)))
+  //                 .concat({ ...mockTicket, status: 'cancelled' }, nextMockTicket)
+  //             ));
+  //             loadBookings();
+  //           } catch (error) {
+  //             console.log('Mock ticket reset error:', error);
+  //           }
+  //         },
+  //       },
+  //     ]
+  //   );
+  // };
+
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('it-IT', {
       day: 'numeric',
@@ -178,6 +363,9 @@ const TicketsScreen = ({ navigation }) => {
       year: 'numeric'
     });
   };
+
+  const sliderWidths = filterLayouts.map((layout, index) => layout?.width || fallbackLayouts[index].width);
+  const sliderPositions = filterLayouts.map((layout, index) => layout?.x || fallbackLayouts[index].x);
 
   return (
     <View style={styles.container}>
@@ -190,17 +378,12 @@ const TicketsScreen = ({ navigation }) => {
               {
                 width: filterAnim.interpolate({
                   inputRange: [0, 1, 2, 3],
-                  outputRange: filterButtonWidths
+                  outputRange: sliderWidths
                 }),
                 transform: [{
                   translateX: filterAnim.interpolate({
                     inputRange: [0, 1, 2, 3],
-                    outputRange: [
-                      0,
-                      filterButtonWidths[0] + 8,
-                      filterButtonWidths[0] + 8 + filterButtonWidths[1] + 8,
-                      filterButtonWidths[0] + 8 + filterButtonWidths[1] + 8 + filterButtonWidths[2] + 8
-                    ]
+                    outputRange: sliderPositions
                   })
                 }]
               }
@@ -220,11 +403,16 @@ const TicketsScreen = ({ navigation }) => {
             }}
             onLayout={(e) => {
               const w = e.nativeEvent.layout.width;
-              setFilterButtonWidths(prev => [w, prev[1], prev[2], prev[3]]);
+              const x = e.nativeEvent.layout.x;
+              setFilterLayouts(prev => {
+                const next = [...prev];
+                next[0] = { width: w, x };
+                return next;
+              });
             }}
           >
             <Text style={filterType === 'all' ? styles.filterActiveText : styles.filterText}>
-              {t('all')}
+              {getFilterLabel('all')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -241,11 +429,16 @@ const TicketsScreen = ({ navigation }) => {
             }}
             onLayout={(e) => {
               const w = e.nativeEvent.layout.width;
-              setFilterButtonWidths(prev => [prev[0], w, prev[2], prev[3]]);
+              const x = e.nativeEvent.layout.x;
+              setFilterLayouts(prev => {
+                const next = [...prev];
+                next[1] = { width: w, x };
+                return next;
+              });
             }}
           >
             <Text style={filterType === 'confirmed' ? styles.filterActiveText : styles.filterText}>
-              {t('active')}
+              {getFilterLabel('confirmed')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -262,11 +455,16 @@ const TicketsScreen = ({ navigation }) => {
             }}
             onLayout={(e) => {
               const w = e.nativeEvent.layout.width;
-              setFilterButtonWidths(prev => [prev[0], prev[1], w, prev[3]]);
+              const x = e.nativeEvent.layout.x;
+              setFilterLayouts(prev => {
+                const next = [...prev];
+                next[2] = { width: w, x };
+                return next;
+              });
             }}
           >
             <Text style={filterType === 'used' ? styles.filterActiveText : styles.filterText}>
-              {t('used')}
+              {getFilterLabel('used')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -283,11 +481,16 @@ const TicketsScreen = ({ navigation }) => {
             }}
             onLayout={(e) => {
               const w = e.nativeEvent.layout.width;
-              setFilterButtonWidths(prev => [prev[0], prev[1], prev[2], w]);
+              const x = e.nativeEvent.layout.x;
+              setFilterLayouts(prev => {
+                const next = [...prev];
+                next[3] = { width: w, x };
+                return next;
+              });
             }}
           >
             <Text style={filterType === 'cancelled' ? styles.filterActiveText : styles.filterText}>
-              {t('cancelled')}
+              {getFilterLabel('cancelled')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -307,13 +510,23 @@ const TicketsScreen = ({ navigation }) => {
             <Text style={styles.emptyStateText}>
               {filterType === 'all'
                 ? t('noTicketsYet')
-                : t('noTicketsStatus', { status: getStatusText(filterType).toLowerCase() })
+                : t('noTicketsStatus', { status: getFilterLabel(filterType).toLowerCase() })
               }
             </Text>
           </View>
         ) : (
           filteredBookings.map(booking => booking && (
-            <View key={booking.id} style={styles.ticketCard}>
+            <TouchableOpacity
+              key={booking.id}
+              style={styles.ticketCard}
+              activeOpacity={0.9}
+              // disabled={!isMockTicket(booking)}
+              // onLongPress={() => {
+              //   if (isMockTicket(booking)) {
+              //     handleResetMockTicket();
+              //   }
+              // }}
+            >
               {/* Ticket Header */}
               <View style={styles.ticketHeader}>
                 <View style={styles.serviceInfo}>
@@ -344,26 +557,7 @@ const TicketsScreen = ({ navigation }) => {
                   <Ionicons name="time" size={16} color="#fff" />
                   <Text style={styles.detailText}>{booking.time}</Text>
                 </View>
-                <View style={styles.detailItem}>
-                  <Ionicons name="person" size={16} color="#fff" />
-                  <Text style={styles.detailText}>{t('onePerson')}</Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Ionicons name="cash" size={16} color="#fff" />
-                  <Text style={styles.detailText}>{booking.price}€</Text>
-                </View>
               </View>
-
-              {/* QR Code Placeholder */}
-              {booking.status === 'confirmed' && (
-                <View style={styles.qrSection}>
-                  <View style={styles.qrPlaceholder}>
-                    <Ionicons name="qr-code" size={40} color="#6B7C4A" />
-                    <Text style={styles.qrText}>{t('qrCode')}</Text>
-                  </View>
-                </View>
-              )}
-
               {/* Ticket Actions */}
               <View style={styles.ticketActions}>
                 {booking.status === 'confirmed' && (
@@ -374,14 +568,6 @@ const TicketsScreen = ({ navigation }) => {
                     <Text style={styles.useButtonText}>{t('useTicketButton')}</Text>
                   </TouchableOpacity>
                 )}
-                {booking.status === 'used' && (
-                  <TouchableOpacity
-                    style={styles.deleteButton}
-                    onPress={() => handleDeleteTicket(booking)}
-                  >
-                    <Text style={styles.deleteButtonText}>Elimina</Text>
-                  </TouchableOpacity>
-                )}
                 <TouchableOpacity
                   style={styles.detailsButton}
                   onPress={() => handleViewDetails(booking)}
@@ -389,7 +575,7 @@ const TicketsScreen = ({ navigation }) => {
                   <Text style={styles.detailsButtonText}>{t('details')}</Text>
                 </TouchableOpacity>
               </View>
-            </View>
+            </TouchableOpacity>
           ))
         )}
       </ScrollView>
@@ -409,14 +595,18 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
+    paddingHorizontal: 16,
     zIndex: 999,
     elevation: 999,
   },
   filtersInner: {
     flexDirection: 'row',
-    backgroundColor: '#1c4320a8',
-    padding: 8,
-    borderRadius: 24,
+    alignItems: 'center',
+    backgroundColor: '#557129ad',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 26,
+    minHeight: 52,
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowOffset: { width: 0, height: 2 },
@@ -425,9 +615,9 @@ const styles = StyleSheet.create({
   },
   filterButton: {
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    marginHorizontal: 4,
+    paddingVertical: 10,
+    borderRadius: 22,
+    marginHorizontal: 6,
   },
   filterText: {
     color: '#fff',
@@ -443,16 +633,16 @@ const styles = StyleSheet.create({
   },
   filterSlider: {
     position: 'absolute',
-    top: 4,
-    left: 12,
+    top: 6,
+    left: 0,
     height: 40,
-    backgroundColor: '#557129',
+    backgroundColor: lightTheme.colors.primary,
     borderRadius: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    elevation: 4,
+    // shadowColor: '#000',
+    // shadowOpacity: 0.15,
+    // shadowOffset: { width: 0, height: 2 },
+    // shadowRadius: 4,
+    // elevation: 6,
   },
   scrollView: {
     flex: 1,
@@ -467,26 +657,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 15,
     marginBottom: 15,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 3,
     position: 'relative',
-  },
-  deleteButton: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    padding: 8,
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    zIndex: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 3,
   },
   ticketHeader: {
     flexDirection: 'row',
@@ -535,21 +706,37 @@ const styles = StyleSheet.create({
     color: '#fff',
     marginLeft: 6,
   },
-  qrSection: {
+  videoSection: {
     alignItems: 'center',
     marginBottom: 15,
-    padding: 20,
+    padding: 12,
     backgroundColor: '#f8f9faa2',
     borderRadius: 8,
+    overflow: 'hidden',
   },
-  qrPlaceholder: {
+  videoPlayer: {
+    width: '100%',
+    height: 200,
+    backgroundColor: '#000',
+    borderRadius: 8,
+  },
+  videoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    backgroundColor: 'rgba(0,0,0,0.12)',
   },
   qrText: {
     marginTop: 8,
     fontSize: 12,
     color: '#1C4320',
     fontWeight: '600',
+    textAlign: 'center',
   },
   ticketActions: {
     flexDirection: 'row',
@@ -564,19 +751,6 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   useButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  deleteButton: {
-    flex: 1,
-    backgroundColor: '#a32121ff',
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  deleteButtonText: {
     color: '#fff',
     fontWeight: 'bold',
     fontSize: 14,

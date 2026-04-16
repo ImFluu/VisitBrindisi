@@ -12,6 +12,7 @@ import { setInitializing } from './src/store/slices/authSlice';
 import { lightTheme, darkTheme } from './src/styles/theme';
 import { loadFonts } from './assets/fonts/expo-fonts';
 import { TutorialProvider } from './src/context/TutorialContext';
+import { configureGoogleSignIn } from './src/services/googleSignInConfig';
 
 function I18nProviderWrapper({ children }) {
   const currentLanguage = useSelector(state => state.language.currentLanguage);
@@ -41,15 +42,17 @@ export default function App() {
   useEffect(() => {
     // Carica i font personalizzati
     loadFonts();
+    configureGoogleSignIn();
 
     const unsubscribe = firebaseAuthService.onAuthStateChange(user => {
       if (user) {
+        const displayParts = (user.displayName || '').split(' ');
         const userData = {
-          id: user.uid,
+          id: user.uid || user.id,
           email: user.email,
-          name: user.displayName?.split(' ')[0] || '',
-          surname: user.displayName?.split(' ')[1] || '',
-          language: 'it',
+          name: user.name ?? displayParts[0] ?? '',
+          surname: user.surname ?? displayParts[1] ?? '',
+          language: user.language || 'it',
         };
         store.dispatch(loginSuccess(userData));
       } else {

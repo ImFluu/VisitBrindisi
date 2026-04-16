@@ -27,7 +27,7 @@ import Button from '../../components/ui/Button';
 
 const PaymentsScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState('methods');
+  const [activeTab, setActiveTab] = useState('history');
   const dispatch = useDispatch();
   const { payments, paymentMethods } = useSelector(state => state.payments);
   const { t } = useTranslation();
@@ -102,7 +102,7 @@ const PaymentsScreen = ({ navigation }) => {
         </TouchableOpacity>
       </View>
       {/* Tab Selector */}
-      <View style={styles.tabContainer}>
+      {/* <View style={styles.tabContainer}>
         <TouchableOpacity
           style={[styles.tab, activeTab === 'methods' && styles.activeTab]}
           onPress={() => setActiveTab('methods')}
@@ -119,7 +119,7 @@ const PaymentsScreen = ({ navigation }) => {
             Cronologia
           </Text>
         </TouchableOpacity>
-      </View>
+      </View> */}
 
       <ScrollView
         style={styles.scrollView}
@@ -127,56 +127,7 @@ const PaymentsScreen = ({ navigation }) => {
           <RefreshControl refreshing={refreshing} onRefresh={loadData} />
         }
       >
-        {activeTab === 'methods' ? (
-          <View style={styles.section}>
-
-            {paymentMethods.length === 0 ? (
-              <View style={styles.emptyState}>
-                <Ionicons name="card" size={64} color="#1C4320" />
-                <Text style={styles.emptyStateTitle}>Nessun metodo di pagamento</Text>
-                <Text style={styles.emptyStateText}>
-                  Aggiungi un metodo di pagamento per effettuare acquisti
-                </Text>
-                <Button
-                  title="Aggiungi Metodo di Pagamento"
-                  onPress={() => navigation.navigate('AddPaymentMethod')}
-                  style={styles.addMethodButton}
-                />
-              </View>
-            ) : (
-              paymentMethods.map(method => (
-                <View key={method.id} style={styles.paymentMethod}>
-                  <View style={styles.methodInfo}>
-                    <Ionicons
-                      name={getPaymentMethodIcon(method.type)}
-                      size={24}
-                      color="#1C4320"
-                    />
-                    <View style={styles.methodDetails}>
-                      <Text style={styles.methodName}>
-                        {method.cardName || 'Metodo di pagamento'}
-                      </Text>
-                      <Text style={styles.methodNumber}>
-                        {method.lastFour ? `•••• ${method.lastFour}` : 'Carta salvata'}
-                      </Text>
-                      {method.expiryDate && (
-                        <Text style={styles.expiryDate}>
-                          Scade: {method.expiryDate}
-                        </Text>
-                      )}
-                    </View>
-                  </View>
-                  <TouchableOpacity
-                    style={styles.moreButton}
-                    onPress={() => handleDeletePaymentMethod(method.id)}
-                  >
-                    <Ionicons name="ellipsis-vertical" size={16} color="#666" />
-                  </TouchableOpacity>
-                </View>
-              ))
-            )}
-          </View>
-        ) : (
+        {activeTab === 'history' ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Cronologia Pagamenti</Text>
 
@@ -214,10 +165,10 @@ const PaymentsScreen = ({ navigation }) => {
               ))
             )}
           </View>
-        )}
+        ) : null}
       </ScrollView>
 
-      {/* Floating Add Button */}
+      {/* Floating Add Button
       <View style={styles.floatingButtonContainer}>
         <TouchableOpacity
           style={styles.floatingButton}
@@ -225,7 +176,7 @@ const PaymentsScreen = ({ navigation }) => {
         >
           <Ionicons name="add" size={24} color="#fff" />
         </TouchableOpacity>
-      </View>
+      </View> */}
     </View>
   );
 };
