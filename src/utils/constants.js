@@ -203,7 +203,8 @@ export const VIDEO_POINTS = [
     isVisible: false,
     title: 'La Torre',
     description: 'Stradina dove si affacciavano le botteghe artigiane.',
-    video: { uri: `${VIDEO_BASE_URL}/torre.mp4` },
+    // video: { uri: `${VIDEO_BASE_URL}/torre.mp4` },
+    video: { uri: `https://www.youtube.com/watch?v=Y37PUir2VB4` },
   },
   {
     id: 8,

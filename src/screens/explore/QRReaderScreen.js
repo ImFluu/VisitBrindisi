@@ -5,6 +5,21 @@ import { useFocusEffect } from '@react-navigation/native';
 
 const parseVideoId = (data) => {
   if (!data) return null;
+
+  // 1. URL: https://tuosito.it/unlock?videoId=3
+  //         visitbrindisi://MapScreen?unlockVideoId=3
+  try {
+    const url = new URL(data);
+    const fromParam =
+      url.searchParams.get('videoId') ||
+      url.searchParams.get('unlockVideoId') ||
+      url.searchParams.get('id');
+    if (fromParam !== null && Number.isFinite(Number(fromParam))) {
+      return Number(fromParam);
+    }
+  } catch (_) {}
+
+  // 2. JSON: { "videoId": 3 } oppure { "id": 3 }
   try {
     const parsed = JSON.parse(data);
     if (Number.isFinite(Number(parsed.videoId))) {
@@ -14,10 +29,11 @@ const parseVideoId = (data) => {
       return Number(parsed.id);
     }
     return null;
-  } catch (error) {
-    const fallbackId = Number(data);
-    return Number.isFinite(fallbackId) ? fallbackId : null;
-  }
+  } catch (_) {}
+
+  // 3. Numero puro: "3"
+  const fallbackId = Number(data);
+  return Number.isFinite(fallbackId) ? fallbackId : null;
 };
 
 const QRReaderScreen = ({ navigation }) => {

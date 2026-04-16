@@ -1,0 +1,373 @@
+# Project Structure
+
+This file maintains an up-to-date list of project files and structure.
+
+## File Structure
+
+- 📁 `.expo/`
+  - 📁 `.expo\web/`
+    - 📁 `.expo\web\cache/`
+      - 📁 `.expo\web\cache\production/`
+        - 📁 `.expo\web\cache\production\images/`
+          - 📁 `.expo\web\cache\production\images\android-adaptive-foreground/`
+            - 📁 `.expo\web\cache\production\images\android-adaptive-foreground\android-adaptive-foreground-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-transparent/`
+              - 📄 `.expo\web\cache\production\images\android-adaptive-foreground\android-adaptive-foreground-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-transparent\icon_108.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-adaptive-foreground\android-adaptive-foreground-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-transparent\icon_162.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-adaptive-foreground\android-adaptive-foreground-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-transparent\icon_216.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-adaptive-foreground\android-adaptive-foreground-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-transparent\icon_324.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-adaptive-foreground\android-adaptive-foreground-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-transparent\icon_432.png` (Unknown)
+          - 📁 `.expo\web\cache\production\images\android-standard-circle/`
+            - 📁 `.expo\web\cache\production\images\android-standard-circle\android-standard-circle-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff/`
+              - 📄 `.expo\web\cache\production\images\android-standard-circle\android-standard-circle-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\icon_144.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-standard-circle\android-standard-circle-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\icon_192.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-standard-circle\android-standard-circle-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\icon_48.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-standard-circle\android-standard-circle-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\icon_72.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-standard-circle\android-standard-circle-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\icon_96.png` (Unknown)
+          - 📁 `.expo\web\cache\production\images\android-standard-square/`
+            - 📁 `.expo\web\cache\production\images\android-standard-square\android-standard-square-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff/`
+              - 📄 `.expo\web\cache\production\images\android-standard-square\android-standard-square-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\icon_144.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-standard-square\android-standard-square-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\icon_192.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-standard-square\android-standard-square-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\icon_48.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-standard-square\android-standard-square-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\icon_72.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\android-standard-square\android-standard-square-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\icon_96.png` (Unknown)
+          - 📁 `.expo\web\cache\production\images\favicon/`
+            - 📁 `.expo\web\cache\production\images\favicon\favicon-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-contain-transparent/`
+              - 📄 `.expo\web\cache\production\images\favicon\favicon-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-contain-transparent\favicon-48.png` (Unknown)
+          - 📁 `.expo\web\cache\production\images\iconsuniversal-icon/`
+            - 📁 `.expo\web\cache\production\images\iconsuniversal-icon\iconsuniversal-icon-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff/`
+              - 📄 `.expo\web\cache\production\images\iconsuniversal-icon\iconsuniversal-icon-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-cover-#ffffff\App-Icon-1024x1024@1x.png` (Unknown)
+          - 📁 `.expo\web\cache\production\images\splash-android/`
+            - 📁 `.expo\web\cache\production\images\splash-android\splash-android-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-contain/`
+              - 📄 `.expo\web\cache\production\images\splash-android\splash-android-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-contain\icon_200.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\splash-android\splash-android-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-contain\icon_300.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\splash-android\splash-android-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-contain\icon_400.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\splash-android\splash-android-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-contain\icon_600.png` (Unknown)
+              - 📄 `.expo\web\cache\production\images\splash-android\splash-android-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-contain\icon_800.png` (Unknown)
+          - 📁 `.expo\web\cache\production\images\splash-ios/`
+            - 📁 `.expo\web\cache\production\images\splash-ios\splash-ios-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-contain/`
+              - 📄 `.expo\web\cache\production\images\splash-ios\splash-ios-676d169a892cb7d6d317b0e56e42dcf3330d7a490fafd9e2772ba742b45867e7-contain\icon_undefined.png` (Unknown)
+  - 📄 `.expo\devices.json` (JSON)
+  - 📄 `.expo\README.md` (Markdown)
+  - 📄 `.expo\settings.json` (JSON)
+- 📁 `.vscode/`
+- 📁 `android/`
+  - 📁 `android\app/`
+    - 📁 `android\app\src/`
+      - 📁 `android\app\src\debug/`
+        - 📄 `android\app\src\debug\AndroidManifest.xml` (Unknown)
+      - 📁 `android\app\src\debugOptimized/`
+        - 📄 `android\app\src\debugOptimized\AndroidManifest.xml` (Unknown)
+      - 📁 `android\app\src\main/`
+        - 📁 `android\app\src\main\java/`
+          - 📁 `android\app\src\main\java\com/`
+            - 📁 `android\app\src\main\java\com\ihorizon/`
+              - 📁 `android\app\src\main\java\com\ihorizon\visitbrindisiandroid/`
+                - 📄 `android\app\src\main\java\com\ihorizon\visitbrindisiandroid\MainActivity.kt` (Unknown)
+                - 📄 `android\app\src\main\java\com\ihorizon\visitbrindisiandroid\MainApplication.kt` (Unknown)
+        - 📁 `android\app\src\main\res/`
+          - 📁 `android\app\src\main\res\drawable/`
+            - 📄 `android\app\src\main\res\drawable\ic_launcher_background.xml` (Unknown)
+            - 📄 `android\app\src\main\res\drawable\rn_edit_text_material.xml` (Unknown)
+          - 📁 `android\app\src\main\res\drawable-hdpi/`
+            - 📄 `android\app\src\main\res\drawable-hdpi\splashscreen_logo.png` (Unknown)
+          - 📁 `android\app\src\main\res\drawable-mdpi/`
+            - 📄 `android\app\src\main\res\drawable-mdpi\splashscreen_logo.png` (Unknown)
+          - 📁 `android\app\src\main\res\drawable-xhdpi/`
+            - 📄 `android\app\src\main\res\drawable-xhdpi\splashscreen_logo.png` (Unknown)
+          - 📁 `android\app\src\main\res\drawable-xxhdpi/`
+            - 📄 `android\app\src\main\res\drawable-xxhdpi\splashscreen_logo.png` (Unknown)
+          - 📁 `android\app\src\main\res\drawable-xxxhdpi/`
+            - 📄 `android\app\src\main\res\drawable-xxxhdpi\splashscreen_logo.png` (Unknown)
+          - 📁 `android\app\src\main\res\mipmap-anydpi-v26/`
+            - 📄 `android\app\src\main\res\mipmap-anydpi-v26\ic_launcher_round.xml` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-anydpi-v26\ic_launcher.xml` (Unknown)
+          - 📁 `android\app\src\main\res\mipmap-hdpi/`
+            - 📄 `android\app\src\main\res\mipmap-hdpi\ic_launcher_foreground.webp` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-hdpi\ic_launcher_round.webp` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-hdpi\ic_launcher.webp` (Unknown)
+          - 📁 `android\app\src\main\res\mipmap-mdpi/`
+            - 📄 `android\app\src\main\res\mipmap-mdpi\ic_launcher_foreground.webp` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-mdpi\ic_launcher_round.webp` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-mdpi\ic_launcher.webp` (Unknown)
+          - 📁 `android\app\src\main\res\mipmap-xhdpi/`
+            - 📄 `android\app\src\main\res\mipmap-xhdpi\ic_launcher_foreground.webp` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-xhdpi\ic_launcher_round.webp` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-xhdpi\ic_launcher.webp` (Unknown)
+          - 📁 `android\app\src\main\res\mipmap-xxhdpi/`
+            - 📄 `android\app\src\main\res\mipmap-xxhdpi\ic_launcher_foreground.webp` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-xxhdpi\ic_launcher_round.webp` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-xxhdpi\ic_launcher.webp` (Unknown)
+          - 📁 `android\app\src\main\res\mipmap-xxxhdpi/`
+            - 📄 `android\app\src\main\res\mipmap-xxxhdpi\ic_launcher_foreground.webp` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-xxxhdpi\ic_launcher_round.webp` (Unknown)
+            - 📄 `android\app\src\main\res\mipmap-xxxhdpi\ic_launcher.webp` (Unknown)
+          - 📁 `android\app\src\main\res\values/`
+            - 📄 `android\app\src\main\res\values\colors.xml` (Unknown)
+            - 📄 `android\app\src\main\res\values\strings.xml` (Unknown)
+            - 📄 `android\app\src\main\res\values\styles.xml` (Unknown)
+          - 📁 `android\app\src\main\res\values-night/`
+            - 📄 `android\app\src\main\res\values-night\colors.xml` (Unknown)
+        - 📄 `android\app\src\main\AndroidManifest.xml` (Unknown)
+    - 📄 `android\app\build.gradle` (Unknown)
+    - 📄 `android\app\debug.keystore` (Unknown)
+    - 📄 `android\app\google-services.json` (JSON)
+    - 📄 `android\app\proguard-rules.pro` (Unknown)
+  - 📁 `android\app 2/`
+  - 📁 `android\gradle/`
+    - 📁 `android\gradle\wrapper/`
+      - 📄 `android\gradle\wrapper\gradle-wrapper.jar` (Unknown)
+      - 📄 `android\gradle\wrapper\gradle-wrapper.properties` (Unknown)
+  - 📁 `android\gradle 2/`
+  - 📄 `android\.gitignore` (Unknown)
+  - 📄 `android\build.gradle` (Unknown)
+  - 📄 `android\gradle.properties` (Unknown)
+  - 📄 `android\gradlew` (Unknown)
+  - 📄 `android\gradlew.bat` (Unknown)
+  - 📄 `android\settings.gradle` (Unknown)
+- 📁 `assets/`
+  - 📁 `assets\errors/`
+    - 📄 `assets\errors\login apple error.jpg` (Unknown)
+    - 📄 `assets\errors\login google error.jpg` (Unknown)
+  - 📁 `assets\fonts/`
+    - 📄 `assets\fonts\Daughter of Fortune.ttf` (Unknown)
+    - 📄 `assets\fonts\expo-fonts.js` (JavaScript)
+      - *Imports:* `expo-font`
+    - 📄 `assets\fonts\Qualy Bold.ttf` (Unknown)
+  - 📁 `assets\icons/`
+    - 📄 `assets\icons\apple-logo.png` (Unknown)
+    - 📄 `assets\icons\facebook-logo.png` (Unknown)
+    - 📄 `assets\icons\google-logo.png` (Unknown)
+    - 📄 `assets\icons\icon.png` (Unknown)
+    - 📄 `assets\icons\logo-google.png` (Unknown)
+    - 📄 `assets\icons\logo-google.svg` (Unknown)
+    - 📄 `assets\icons\logo-google1.png` (Unknown)
+  - 📁 `assets\images/`
+    - 📄 `assets\images\castello_brindisi.jpeg` (Unknown)
+    - 📄 `assets\images\castello.jpeg` (Unknown)
+    - 📄 `assets\images\logo_visit.png` (Unknown)
+    - 📄 `assets\images\logo.png` (Unknown)
+    - 📄 `assets\images\placheholder.jpg` (Unknown)
+  - 📄 `assets\.DS_Store` (Unknown)
+  - 📄 `assets\adaptive-icon.png` (Unknown)
+  - 📄 `assets\icon.png` (Unknown)
+  - 📄 `assets\splash.png` (Unknown)
+- 📁 `build/`
+  - 📄 `build\config.gypi` (Unknown)
+- 📁 `ios/`
+  - 📁 `ios\VisitBrindisiMontagna/`
+    - 📁 `ios\VisitBrindisiMontagna\Images.xcassets/`
+      - 📁 `ios\VisitBrindisiMontagna\Images.xcassets\AppIcon.appiconset/`
+        - 📄 `ios\VisitBrindisiMontagna\Images.xcassets\AppIcon.appiconset\App-Icon-1024x1024@1x.png` (Unknown)
+        - 📄 `ios\VisitBrindisiMontagna\Images.xcassets\AppIcon.appiconset\Contents.json` (JSON)
+      - 📁 `ios\VisitBrindisiMontagna\Images.xcassets\SplashScreenBackground.colorset/`
+        - 📄 `ios\VisitBrindisiMontagna\Images.xcassets\SplashScreenBackground.colorset\Contents.json` (JSON)
+      - 📁 `ios\VisitBrindisiMontagna\Images.xcassets\SplashScreenLegacy.imageset/`
+        - 📄 `ios\VisitBrindisiMontagna\Images.xcassets\SplashScreenLegacy.imageset\Contents.json` (JSON)
+        - 📄 `ios\VisitBrindisiMontagna\Images.xcassets\SplashScreenLegacy.imageset\image.png` (Unknown)
+        - 📄 `ios\VisitBrindisiMontagna\Images.xcassets\SplashScreenLegacy.imageset\image@2x.png` (Unknown)
+        - 📄 `ios\VisitBrindisiMontagna\Images.xcassets\SplashScreenLegacy.imageset\image@3x.png` (Unknown)
+      - 📄 `ios\VisitBrindisiMontagna\Images.xcassets\Contents.json` (JSON)
+    - 📁 `ios\VisitBrindisiMontagna\Supporting/`
+      - 📄 `ios\VisitBrindisiMontagna\Supporting\Expo.plist` (Unknown)
+    - 📄 `ios\VisitBrindisiMontagna\AppDelegate.swift` (Unknown)
+    - 📄 `ios\VisitBrindisiMontagna\GoogleService-Info.plist` (Unknown)
+    - 📄 `ios\VisitBrindisiMontagna\Info.plist` (Unknown)
+    - 📄 `ios\VisitBrindisiMontagna\SplashScreen.storyboard` (Unknown)
+    - 📄 `ios\VisitBrindisiMontagna\VisitBrindisiMontagna-Bridging-Header.h` (Unknown)
+    - 📄 `ios\VisitBrindisiMontagna\VisitBrindisiMontagna.entitlements` (Unknown)
+  - 📁 `ios\VisitBrindisiMontagna 2/`
+  - 📁 `ios\VisitBrindisiMontagna.xcodeproj/`
+    - 📁 `ios\VisitBrindisiMontagna.xcodeproj\project.xcworkspace/`
+      - 📁 `ios\VisitBrindisiMontagna.xcodeproj\project.xcworkspace\xcshareddata/`
+        - 📄 `ios\VisitBrindisiMontagna.xcodeproj\project.xcworkspace\xcshareddata\IDEWorkspaceChecks.plist` (Unknown)
+      - 📄 `ios\VisitBrindisiMontagna.xcodeproj\project.xcworkspace\contents.xcworkspacedata` (Unknown)
+    - 📁 `ios\VisitBrindisiMontagna.xcodeproj\xcshareddata/`
+      - 📁 `ios\VisitBrindisiMontagna.xcodeproj\xcshareddata\xcschemes/`
+        - 📄 `ios\VisitBrindisiMontagna.xcodeproj\xcshareddata\xcschemes\VisitBrindisiMontagna.xcscheme` (Unknown)
+    - 📄 `ios\VisitBrindisiMontagna.xcodeproj\project.pbxproj` (Unknown)
+  - 📄 `ios\.gitignore` (Unknown)
+  - 📄 `ios\.xcode.env` (Unknown)
+  - 📄 `ios\Podfile` (Unknown)
+  - 📄 `ios\Podfile.properties.json` (JSON)
+- 📁 `src/`
+  - 📁 `src\components/`
+    - 📁 `src\components\features/`
+      - 📁 `src\components\features\attractions/`
+        - 📄 `src\components\features\attractions\index.js` (JavaScript)
+      - 📁 `src\components\features\auth/`
+        - 📄 `src\components\features\auth\index.js` (JavaScript)
+      - 📁 `src\components\features\bnb/`
+        - 📄 `src\components\features\bnb\index.js` (JavaScript)
+      - 📁 `src\components\features\bookings/`
+        - 📄 `src\components\features\bookings\index.js` (JavaScript)
+      - 📁 `src\components\features\payments/`
+        - 📄 `src\components\features\payments\index.js` (JavaScript)
+      - 📁 `src\components\features\restaurants/`
+        - 📄 `src\components\features\restaurants\index.js` (JavaScript)
+    - 📁 `src\components\layout/`
+      - 📄 `src\components\layout\BottomTabNavigator.js` (JavaScript)
+      - 📄 `src\components\layout\DrawerNavigator.js` (JavaScript)
+      - 📄 `src\components\layout\Header.js` (JavaScript)
+    - 📁 `src\components\ui/`
+      - 📄 `src\components\ui\Button.js` (JavaScript)
+        - *Imports:* `react`, `react-native`
+      - 📄 `src\components\ui\Card.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `@expo/vector-icons`
+      - 📄 `src\components\ui\Input.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `@expo/vector-icons`
+      - 📄 `src\components\ui\LanguageSelector.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `../../store/slices/languageSlice`, `@expo/vector-icons`, `../../utils/i18n`
+      - 📄 `src\components\ui\TutorialOverlay.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@react-navigation/native`, `@expo/vector-icons`, `react-native-svg`, `../../store/slices/authSlice`, `../../context/TutorialContext`
+      - 📄 `src\components\ui\ViewToggle.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `@expo/vector-icons`
+  - 📁 `src\config/`
+    - 📄 `src\config\.DS_Store` (Unknown)
+    - 📄 `src\config\api.js` (JavaScript)
+      - *Imports:* `expo-constants`
+    - 📄 `src\config\firebase.js` (JavaScript)
+      - *Imports:* `firebase/app`, `firebase/auth`, `firebase/firestore`, `@react-native-async-storage/async-storage`
+      - *Exports:* `auth`, `db`
+    - 📄 `src\config\maps.js` (JavaScript)
+  - 📁 `src\context/`
+    - 📄 `src\context\TutorialContext.js` (JavaScript)
+      - *Imports:* `react`, `react-native`
+  - 📁 `src\hooks/`
+    - 📄 `src\hooks\useAuth.js` (JavaScript)
+    - 📄 `src\hooks\useBookings.js` (JavaScript)
+    - 📄 `src\hooks\usePayments.js` (JavaScript)
+    - 📄 `src\hooks\useTheme.js` (JavaScript)
+      - *Imports:* `react-redux`, `../styles/theme`
+  - 📁 `src\navigation/`
+    - 📄 `src\navigation\AppNavigator.js` (JavaScript)
+      - *Imports:* `react`, `@react-navigation/native`, `@react-navigation/stack`, `@react-navigation/bottom-tabs`, `react-redux`, `@expo/vector-icons`, `react-native`, `../styles/theme`, `expo-linking`, `../screens/auth/LoginScreen`, `../screens/auth/RegisterScreen`, `../screens/auth/ForgotPasswordScreen`, `../screens/main/HomeScreen`, `../screens/main/ProfileScreen`, `../screens/main/BookingsScreen`, `../screens/main/PaymentsScreen`, `../screens/main/AddPaymentMethodScreen`, `../screens/main/SettingsScreen`, `../screens/main/AccountInfoScreen`, `../screens/main/EditProfileScreen`, `../screens/main/ChangePasswordScreen`, `../screens/main/PrivacyScreen`, `../screens/main/TermScreen`, `../screens/explore/AttractionsScreen`, `../screens/explore/RestaurantsScreen`, `../screens/explore/BNBScreen`, `../screens/explore/MapScreen`, `../screens/explore/DetailsScreen`, `../screens/explore/MenuScreen`, `../screens/explore/QRReaderScreen`, `../screens/tickets/TicketsScreen`, `../screens/tickets/PurchaseScreen`, `../screens/tickets/PaymentReturnScreen`, `react-i18next`, `../components/ui/TutorialOverlay`, `../context/TutorialContext`
+      - *Exports:* `AppNavigator`
+      - *Routes Provided:* `GET MapScreen`, `GET MapScreen`
+    - 📄 `src\navigation\AuthNavigator.js` (JavaScript)
+    - 📄 `src\navigation\MainTabNavigator.js` (JavaScript)
+  - 📁 `src\screens/`
+    - 📁 `src\screens\auth/`
+      - 📄 `src\screens\auth\ForgotPasswordScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-i18next`, `../../services/authService`, `../../utils/validation`, `../../components/ui/Input`, `../../components/ui/Button`, `../../components/ui/LanguageSelector`, `react-native`
+      - 📄 `src\screens\auth\LoginScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `@expo/vector-icons`, `expo-apple-authentication`, `react-redux`, `react-i18next`, `../../store/slices/authSlice`, `../../services/firebaseAuthService`, `../../utils/validation`, `../../components/ui/Input`, `../../components/ui/Button`
+      - 📄 `src\screens\auth\RegisterScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `../../store/slices/authSlice`, `../../services/firebaseAuthService`, `../../utils/validation`, `../../components/ui/Input`, `../../components/ui/Button`, `../../components/ui/LanguageSelector`
+    - 📁 `src\screens\explore/`
+      - 📄 `src\screens\explore\AttractionsScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@expo/vector-icons`, `../../store/slices/attractionSlice`, `../../services/attractionService`, `../../components/ui/Card`, `../../components/ui/Button`
+      - 📄 `src\screens\explore\BNBScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@expo/vector-icons`, `../../store/slices/attractionSlice`, `../../services/attractionService`, `../../components/ui/Card`, `../../components/ui/Button`
+      - 📄 `src\screens\explore\DetailsScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-i18next`, `@expo/vector-icons`, `react-redux`, `../../store/slices/bookingSlice`, `../../services/bookingService`, `react-native-safe-area-context`, `../../components/ui/Button`
+      - 📄 `src\screens\explore\MapScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-i18next`, `react-redux`, `@expo/vector-icons`, `expo-av`, `expo-video`, `react-native-maps`, `react-native-maps-directions`, `expo-location`, `react-native-safe-area-context`, `@react-navigation/native`, `@react-native-async-storage/async-storage`, `../../config/maps`, `../../store/slices/bookingSlice`, `../../services/bookingService`, `../../context/TutorialContext`, `../../utils/constants`, `../../utils/ticketActivation`
+      - 📄 `src\screens\explore\MenuScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-i18next`, `@expo/vector-icons`, `react-redux`, `../../store/slices/bookingSlice`, `../../services/bookingService`, `../../components/ui/Button`
+      - 📄 `src\screens\explore\QRReaderScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `expo-camera`, `@react-navigation/native`
+      - 📄 `src\screens\explore\RestaurantsScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@expo/vector-icons`, `../../store/slices/attractionSlice`, `../../services/attractionService`, `../../components/ui/Card`, `../../components/ui/Button`
+    - 📁 `src\screens\main/`
+      - 📄 `src\screens\main\AccountInfoScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@expo/vector-icons`
+      - 📄 `src\screens\main\AddPaymentMethodScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-i18next`, `@expo/vector-icons`, `react-redux`, `../../store/slices/paymentSlice`, `../../services/paymentService`, `../../components/ui/Input`, `../../components/ui/Button`
+      - 📄 `src\screens\main\BookingsScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@expo/vector-icons`, `../../store/slices/bookingSlice`, `../../services/bookingService`, `../../components/ui/Card`, `../../components/ui/Button`
+      - 📄 `src\screens\main\ChangePasswordScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-i18next`, `@expo/vector-icons`, `../../services/firebaseAuthService`, `../../components/ui/Input`, `../../components/ui/Button`
+      - 📄 `src\screens\main\EditProfileScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@expo/vector-icons`, `../../store/slices/authSlice`, `../../services/firebaseAuthService`, `../../components/ui/Input`, `../../components/ui/Button`, `../../utils/validation`
+      - 📄 `src\screens\main\HomeScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `expo-linear-gradient`, `react-redux`, `react-i18next`, `../../store/slices/attractionSlice`, `../../services/attractionService`, `../../components/ui/Card`, `../../context/TutorialContext`, `../../styles/theme`
+      - 📄 `src\screens\main\PaymentsScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@expo/vector-icons`, `../../store/slices/paymentSlice`, `../../services/paymentService`, `../../components/ui/Card`, `../../components/ui/Button`
+      - 📄 `src\screens\main\PrivacyScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-i18next`, `@expo/vector-icons`
+      - 📄 `src\screens\main\ProfileScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@expo/vector-icons`, `../../store/slices/authSlice`, `../../styles/theme`, `../../services/firebaseAuthService`
+      - 📄 `src\screens\main\SettingsScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@expo/vector-icons`, `../../store/slices/languageSlice`, `../../store/slices/authSlice`, `../../store/slices/darkModeSlice`, `../../components/ui/LanguageSelector`, `../../utils/i18n`, `../../services/firebaseAuthService`
+      - 📄 `src\screens\main\TermScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-i18next`, `@expo/vector-icons`
+    - 📁 `src\screens\tickets/`
+      - 📄 `src\screens\tickets\PaymentReturnScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `@react-navigation/native`, `../../services/paymentsApi`
+      - 📄 `src\screens\tickets\PurchaseScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `@expo/vector-icons`, `expo-linking`, `expo-web-browser`, `../../components/ui/Button`, `../../services/paymentsApi`, `../../services/bookingService`, `../../services/paymentStorageService`, `react-redux`, `../../store/slices/bookingSlice`
+      - 📄 `src\screens\tickets\TicketsScreen.js` (JavaScript)
+        - *Imports:* `react`, `react-native`, `react-redux`, `react-i18next`, `@expo/vector-icons`, `expo-av`, `expo-video`, `@react-navigation/native`, `../../store/slices/bookingSlice`, `../../services/bookingService`, `../../utils/ticketActivation`, `../../components/ui/Card`, `../../components/ui/Button`, `../explore/AttractionsScreen`, `../explore/MapScreen`, `../../context/TutorialContext`, `../../styles/theme`
+    - 📄 `src\screens\.DS_Store` (Unknown)
+  - 📁 `src\services/`
+    - 📄 `src\services\api.js` (JavaScript)
+      - *Imports:* `axios`, `@react-native-async-storage/async-storage`, `../config/api`
+    - 📄 `src\services\attractionService.js` (JavaScript)
+      - *Imports:* `./api`, `../utils/constants`
+    - 📄 `src\services\authService.js` (JavaScript)
+      - *Imports:* `./api`, `../utils/constants`
+    - 📄 `src\services\bookingService.js` (JavaScript)
+      - *Imports:* `./firebaseAuthService`, `../config/firebase`, `@react-native-firebase/auth`
+    - 📄 `src\services\firebaseAuthService.js` (JavaScript)
+      - *Imports:* `@react-native-firebase/auth`, `@react-native-google-signin/google-signin`, `expo-apple-authentication`, `expo-crypto`
+    - 📄 `src\services\googleSignInConfig.js` (JavaScript)
+      - *Imports:* `expo-constants`, `@react-native-google-signin/google-signin`
+    - 📄 `src\services\paymentsApi.js` (JavaScript)
+      - *Imports:* `../config/api`
+    - 📄 `src\services\paymentService.js` (JavaScript)
+      - *Imports:* `./api`, `../utils/constants`, `./bookingService`
+    - 📄 `src\services\paymentStorageService.js` (JavaScript)
+      - *Imports:* `../config/firebase`, `@react-native-firebase/auth`
+  - 📁 `src\store/`
+    - 📁 `src\store\slices/`
+      - 📄 `src\store\slices\attractionSlice.js` (JavaScript)
+        - *Imports:* `@reduxjs/toolkit`
+      - 📄 `src\store\slices\authSlice.js` (JavaScript)
+        - *Imports:* `@reduxjs/toolkit`
+      - 📄 `src\store\slices\bookingSlice.js` (JavaScript)
+        - *Imports:* `@reduxjs/toolkit`
+      - 📄 `src\store\slices\darkModeSlice.js` (JavaScript)
+        - *Imports:* `@reduxjs/toolkit`
+      - 📄 `src\store\slices\languageSlice.js` (JavaScript)
+        - *Imports:* `@reduxjs/toolkit`
+      - 📄 `src\store\slices\paymentSlice.js` (JavaScript)
+        - *Imports:* `@reduxjs/toolkit`
+    - 📄 `src\store\hooks.js` (JavaScript)
+      - *Imports:* `react-redux`
+    - 📄 `src\store\store.js` (JavaScript)
+      - *Imports:* `@reduxjs/toolkit`, `redux-persist`, `@react-native-async-storage/async-storage`, `./slices/authSlice`, `./slices/bookingSlice`, `./slices/paymentSlice`, `./slices/languageSlice`, `./slices/attractionSlice`, `./slices/darkModeSlice`
+  - 📁 `src\styles/`
+    - 📄 `src\styles\globals.js` (JavaScript)
+      - *Imports:* `react-native`, `../hooks/useTheme`
+    - 📄 `src\styles\theme.js` (JavaScript)
+  - 📁 `src\utils/`
+    - 📄 `src\utils\constants.js` (JavaScript)
+    - 📄 `src\utils\helpers.js` (JavaScript)
+      - *Imports:* `./constants`
+    - 📄 `src\utils\i18n.js` (JavaScript)
+      - *Imports:* `i18next`, `react-i18next`, `expo-localization`, `intl-pluralrules`
+    - 📄 `src\utils\mockTicket.js` (JavaScript)
+      - *Imports:* `@react-native-async-storage/async-storage`, `./constants`
+    - 📄 `src\utils\ticketActivation.js` (JavaScript)
+      - *Imports:* `@react-native-async-storage/async-storage`
+    - 📄 `src\utils\validation.js` (JavaScript)
+  - 📄 `src\.DS_Store` (Unknown)
+- 📄 `.DS_Store` (Unknown)
+- 📄 `.gitignore` (Unknown)
+- 📄 `App.js` (JavaScript)
+  - *Imports:* `react`, `react-redux`, `redux-persist/integration/react`, `./src/store/store`, `./src/navigation/AppNavigator`, `react-i18next`, `./src/utils/i18n`, `expo-status-bar`, `./src/services/firebaseAuthService`, `./src/store/slices/authSlice`, `./src/store/slices/authSlice`, `./src/styles/theme`, `./assets/fonts/expo-fonts`, `./src/context/TutorialContext`, `./src/services/googleSignInConfig`
+  - *Exports:* `App`
+- 📄 `app.json` (JSON)
+- 📄 `eas` (Unknown)
+- 📄 `eas.json` (JSON)
+- 📄 `google-services.json` (JSON)
+- 📄 `GoogleService-Info.plist` (Unknown)
+- 📄 `metro.config.js` (JavaScript)
+  - *Imports:* `expo/metro-config`
+  - *Exports:* `module.exports`
+- 📄 `package-lock.json` (JSON)
+- 📄 `package.json` (JSON)
+- 📄 `todo.md` (Markdown)
+
+---
+Last updated: 2026-04-16T09:57:04.039Z

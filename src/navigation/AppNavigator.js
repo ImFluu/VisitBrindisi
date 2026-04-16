@@ -4,7 +4,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { lightTheme } from '../styles/theme';
 import * as Linking from 'expo-linking';
 
@@ -39,7 +39,7 @@ import PurchaseScreen from '../screens/tickets/PurchaseScreen';
 import PaymentReturnScreen from '../screens/tickets/PaymentReturnScreen';
 import { useTranslation } from 'react-i18next';
 import TutorialOverlay from '../components/ui/TutorialOverlay';
-import { TutorialProvider, useTutorial } from '../context/TutorialContext';
+import { useTutorial } from '../context/TutorialContext';
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -49,10 +49,26 @@ const linking = {
   config: {
     screens: {
       PaymentReturn: 'payment-return',
-    },
-  },
+      MainTabs: {
+        screens: {
+          Attrazioni: {
+            path: 'MapScreen',
+            parse: {
+              unlockVideoId: Number,
+              showVideos: (value) => value === 'true'
+            }
+          }
+        }
+      }
+    }
+  }
 };
 
+const LoadingScreen = () => (
+  <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
+    <ActivityIndicator size="large" color="#557129" />
+  </View>
+);
 
 function MainTabNavigator() {
   const { t } = useTranslation();
@@ -80,12 +96,11 @@ function MainTabNavigator() {
   }, [registerElement]);
 
   return (
-    <View style={{ flex: 1, }}>
+    <View style={{ flex: 1 }}>
       <Tab.Navigator
         screenOptions={({ route }) => ({
           tabBarIcon: ({ focused, color, size }) => {
             let iconName;
-
             if (route.name === 'Home') {
               iconName = focused ? 'home' : 'home-outline';
             } else if (route.name === 'Attrazioni') {
@@ -95,7 +110,6 @@ function MainTabNavigator() {
             } else if (route.name === 'Profilo') {
               iconName = focused ? 'person' : 'person-outline';
             }
-
             return <Ionicons name={iconName} size={size} color={color} />;
           },
           tabBarActiveTintColor: '#557129',
@@ -118,30 +132,21 @@ function MainTabNavigator() {
 }
 
 export default function AppNavigator() {
-  const { isAuthenticated, initializing, tutorialCompleted } = useSelector(state => state.auth);
+  const { isAuthenticated, initializing } = useSelector(state => state.auth);
   const { t } = useTranslation();
-  if (initializing) {
-    // simple loading screen while Firebase determines auth state
-    return (
-      <NavigationContainer>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <Text>{t('loading') || 'Loading...'}</Text>
-        </View>
-      </NavigationContainer>
-    );
-  }
+
   return (
     <NavigationContainer linking={linking}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {!isAuthenticated ? (
-          // Auth Stack
+        {initializing ? (
+          <Stack.Screen name="Loading" component={LoadingScreen} />
+        ) : !isAuthenticated ? (
           <>
             <Stack.Screen name="Login" component={LoginScreen} />
             <Stack.Screen name="Register" component={RegisterScreen} />
             <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
           </>
         ) : (
-          // Main Stack
           <>
             <Stack.Screen name="MainTabs" component={MainTabNavigator} />
             <Stack.Screen name="Map" component={MapScreen} options={{ headerShown: true, title: t('map') }} />
@@ -152,22 +157,19 @@ export default function AppNavigator() {
             <Stack.Screen name="Purchase" component={PurchaseScreen} options={{ headerShown: false, title: t('purchase') }} />
             <Stack.Screen name="PaymentReturn" component={PaymentReturnScreen} options={{ headerShown: false }} />
             <Stack.Screen name="qrReader" component={QRReaderScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="Payments" component={PaymentsScreen} options={{headerShown: false,}} />
+            <Stack.Screen name="Payments" component={PaymentsScreen} options={{ headerShown: false }} />
             <Stack.Screen name="AddPaymentMethod" component={AddPaymentMethodScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="Settings" component={SettingsScreen} options={{
-              headerShown: false,
-            }} />
+            <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: false }} />
             <Stack.Screen name="AccountInfo" component={AccountInfoScreen} options={{ headerShown: false }} />
             <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ headerShown: false }} />
             <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ headerShown: false }} />
             <Stack.Screen name="BNB" component={BNBScreen} options={{ headerShown: true, title: t('bnb') }} />
             <Stack.Screen name="Restaurants" component={RestaurantsScreen} options={{ headerShown: true, title: t('restaurants') }} />
-            <Stack.Screen name="Privacy" component={PrivacyScreen} options={{headerShown: true, title: t('privacy')}}/>
-            <Stack.Screen name="Terms" component={TermScreen} options={{headerShown: true, title: t('terms')}}/>
+            <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ headerShown: true, title: t('privacy') }} />
+            <Stack.Screen name="Terms" component={TermScreen} options={{ headerShown: true, title: t('terms') }} />
           </>
         )}
       </Stack.Navigator>
-
     </NavigationContainer>
   );
 }

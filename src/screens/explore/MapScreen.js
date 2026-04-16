@@ -32,6 +32,7 @@ import { bookingService } from '../../services/bookingService';
 import { useTutorial } from '../../context/TutorialContext';
 import { VIDEO_POINTS, MOCK_DATA } from '../../utils/constants';
 import { syncTicketExpirations } from '../../utils/ticketActivation';
+// import { getOrCreateMockTicket, isMockTicket, saveMockTicket } from '../../utils/mockTicket';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const UNLOCKED_VIDEOS_KEY = 'unlockedVideoIds';
@@ -75,11 +76,18 @@ const TicketVideoPlayer = ({
     >
       <View style={styles.videoPlayer} />
       <View style={[styles.videoOverlay, overlayStyle]}>
-        <Ionicons
-          name={isLocked ? 'lock-closed' : (isActive && isPlaying ? 'pause-circle' : 'play-circle')}
-          size={42}
-          color="#6B7C4A"
-        />
+        {/* Spinner mostrato solo quando questo specifico video sta caricando
+            (isActive = è il video selezionato, disabled = isPlaybackBlocking = sta caricando).
+            Gli altri video mostrano solo l'icona disabilitata senza spinner. */}
+        {isActive && disabled ? (
+          <ActivityIndicator size="large" color="#6B7C4A" />
+        ) : (
+          <Ionicons
+            name={isLocked ? 'lock-closed' : (isActive && isPlaying ? 'pause-circle' : 'play-circle')}
+            size={42}
+            color="#6B7C4A"
+          />
+        )}
         <Text style={[styles.qrText, labelStyle]}>{label}</Text>
         {isLocked ? (
           <Text style={[styles.videoCardDesc, descriptionStyle]}>
@@ -95,21 +103,25 @@ const TicketVideoPlayer = ({
   );
 };
 
-const PreloadVideo = ({ source }) => {
-  const player = useVideoPlayer(source, (playerInstance) => {
-    playerInstance.muted = true;
-    playerInstance.volume = 0;
-  });
-
-  return (
-    <VideoView
-      player={player}
-      style={styles.preloadVideo}
-      nativeControls={false}
-      contentFit="contain"
-    />
-  );
-};
+// RIMOSSO: PreloadVideo creava un player nativo per ogni video point appena
+// l'utente sbloccava anche un solo QR code. Con più scansioni, si accumulavano
+// N player nativi in background causando crash per esaurimento memoria.
+// Il preload ora avviene on-demand tramite replaceAsync in handlePlayVideo.
+//
+// const PreloadVideo = ({ source }) => {
+//   const player = useVideoPlayer(source, (playerInstance) => {
+//     playerInstance.muted = true;
+//     playerInstance.volume = 0;
+//   });
+//   return (
+//     <VideoView
+//       player={player}
+//       style={styles.preloadVideo}
+//       nativeControls={false}
+//       contentFit="contain"
+//     />
+//   );
+// };
 
 const MapScreen = ({ navigation }) => {
   const route = useRoute();
@@ -133,7 +145,7 @@ const MapScreen = ({ navigation }) => {
   const [unlockedVideoIds, setUnlockedVideoIds] = useState([]);
   const { bookings } = useSelector(state => state.bookings);
   const hasActiveTicket = bookings?.some(
-    booking => booking.status === 'confirmed' || booking.status === 'used'
+    booking => booking.status === 'used'
   );
 
   // Register elements for tutorial
@@ -210,9 +222,13 @@ const MapScreen = ({ navigation }) => {
   const [pendingNavigation, setPendingNavigation] = useState(false);
   const [requestingLocation, setRequestingLocation] = useState(false);
   const [showVideoPoints, setShowVideoPoints] = useState(!!showVideos);
-  const shouldPreloadVideos = hasActiveTicket && (
-    unlockedVideoIds.length > 0 || videoPoints.some(point => point.isVisible)
-  );
+  // RIMOSSO: shouldPreloadVideos attivava il mount di N componenti PreloadVideo
+  // non appena veniva sbloccato almeno un video. Ora il caricamento avviene
+  // solo al momento della riproduzione (on-demand), senza player in background.
+  //
+  // const shouldPreloadVideos = hasActiveTicket && (
+  //   unlockedVideoIds.length > 0 || videoPoints.some(point => point.isVisible)
+  // );
   const playbackViewRef = useRef(null);
   const playbackPlayer = useVideoPlayer(null, (playerInstance) => {
     playerInstance.muted = false;
@@ -298,10 +314,14 @@ const MapScreen = ({ navigation }) => {
       const { updatedBookings, expiredBookingIds, didExpire } = await syncTicketExpirations(bookings);
       if (!isMounted) return;
       if (expiredBookingIds.length > 0) {
+        // const mockTicket = await getOrCreateMockTicket();
         await Promise.all(
           expiredBookingIds.map(bookingId =>
+            // isMockTicket({ id: bookingId })
+            //   ? saveMockTicket({ ...mockTicket, status: 'cancelled' })
+            //   :
             bookingService.updateBookingStatus(bookingId, 'cancelled')
-              .catch(error => console.log('Expire ticket error:', error))
+                .catch(error => console.log('Expire ticket error:', error))
           )
         );
       }
@@ -340,7 +360,11 @@ const MapScreen = ({ navigation }) => {
         return;
       }
       if (status === 'readyToPlay') {
+        // Il video è pronto: nascondi lo spinner e apri il fullscreen.
+        // Spostato qui da handlePlayVideo per evitare di entrare in fullscreen
+        // prima che il video sia effettivamente caricato (causava schermo nero).
         setIsPlaybackBlocking(false);
+        playbackViewRef.current?.enterFullscreen();
       }
     });
     const playingSub = playbackPlayer.addListener('playingChange', ({ isPlaying }) => {
@@ -377,7 +401,10 @@ const MapScreen = ({ navigation }) => {
       playbackPlayer.currentTime = 0;
       await playbackPlayer.replaceAsync(item.video);
       playbackPlayer.play();
-      await playbackViewRef.current?.enterFullscreen();
+      // RIMOSSO: enterFullscreen era chiamato subito dopo play(), prima che il video
+      // fosse pronto, causando potenziale schermo nero. Ora viene chiamato nel
+      // listener 'readyToPlay' sopra, quando il player segnala che è pronto.
+      // await playbackViewRef.current?.enterFullscreen();
     } catch (error) {
       console.log('Ticket video error:', error);
       setIsPlaybackBlocking(false);
@@ -856,13 +883,16 @@ const MapScreen = ({ navigation }) => {
         fullscreenOptions={{ enable: false }}
         onFullscreenExit={handlePlaybackFullscreenExit}
       />
-      {shouldPreloadVideos && (
+      {/* RIMOSSO: blocco di preload che montava un VideoView/player nativo per ogni
+          video point. Ora non esiste più nessun player "silenzioso" in background:
+          il caricamento parte solo quando l'utente preme play (on-demand). */}
+      {/* {shouldPreloadVideos && (
         <View pointerEvents="none">
           {videoPoints.map(item => (
             <PreloadVideo key={`preload-${item.id}`} source={item.video} />
           ))}
         </View>
-      )}
+      )} */}
       {/* Top View Toggle */}
       <View style={[styles.topToggleContainer, { top: (insets.top || 0) + 12 }]} pointerEvents="box-none">
         <View style={styles.viewToggle}>

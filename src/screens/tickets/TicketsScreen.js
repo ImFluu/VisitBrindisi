@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {View, Text, ScrollView, StyleSheet, TouchableOpacity, RefreshControl, Alert, Animated, Easing, Platform} from 'react-native';
+// import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +14,7 @@ import {
 } from '../../store/slices/bookingSlice';
 import { bookingService } from '../../services/bookingService';
 import { recordTicketActivation, syncTicketExpirations } from '../../utils/ticketActivation';
+// import { createNewMockTicket, getOrCreateMockTicket, isMockTicket, saveMockTicket } from '../../utils/mockTicket';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import AttractionsScreen from '../explore/AttractionsScreen';
@@ -146,6 +148,7 @@ const TicketsScreen = ({ navigation }) => {
   const { t } = useTranslation();
   const { registerElement } = useTutorial();
   const ticketsTabRef = useRef(null);
+  // const mockUpdateInProgress = useRef(false);
 
   useEffect(() => {
     registerElement('ticketsTab', ticketsTabRef);
@@ -157,13 +160,18 @@ const TicketsScreen = ({ navigation }) => {
     dispatch(fetchBookingsStart());
 
     try {
+      // const mockTicket = await getOrCreateMockTicket();
       const result = await bookingService.getBookings(user);
       const bookingsList = Array.isArray(result) ? result : (result?.bookings || []);
+      // const mergedBookings = [mockTicket, ...bookingsList];
       const { updatedBookings, expiredBookingIds } = await syncTicketExpirations(bookingsList);
 
       if (expiredBookingIds.length > 0) {
         await Promise.all(
           expiredBookingIds.map(bookingId =>
+            // isMockTicket({ id: bookingId })
+            //   ? saveMockTicket({ ...mockTicket, status: 'cancelled' })
+            //   :
             bookingService.updateBookingStatus(bookingId, 'cancelled')
               .catch(error => console.log('Expire ticket error:', error))
           )
@@ -172,6 +180,12 @@ const TicketsScreen = ({ navigation }) => {
 
       dispatch(fetchBookingsSuccess(updatedBookings));
     } catch (error) {
+      // try {
+      //   const mockTicket = await getOrCreateMockTicket();
+      //   dispatch(fetchBookingsSuccess([mockTicket]));
+      // } catch (mockError) {
+      //   dispatch(fetchBookingsFailure(error.message));
+      // }
       dispatch(fetchBookingsFailure(error.message));
       // Alert.alert('Nessun ticket disponibile', 'Non hai ancora acquistato nessun ticket.');
     } finally {
@@ -195,6 +209,7 @@ const TicketsScreen = ({ navigation }) => {
 
   const filteredBookings = bookings.filter(booking => {
     if (!booking) return false;
+    // if (isMockTicket(booking) && booking.status === 'cancelled') return false;
     if (filterType === 'all') return true;
     return booking.status === filterType;
   });
@@ -252,7 +267,14 @@ const TicketsScreen = ({ navigation }) => {
           text: 'Utilizza',
           onPress: async () => {
             try {
-              await bookingService.updateBookingStatus(booking.id, 'used');
+              // if (isMockTicket(booking)) {
+              //   await saveMockTicket({ ...booking, status: 'used' });
+              //   dispatch(fetchBookingsSuccess(
+              //     bookings.map(item => item?.id === booking.id ? { ...booking, status: 'used' } : item)
+              //   ));
+              // } else {
+                await bookingService.updateBookingStatus(booking.id, 'used');
+              // }
               await recordTicketActivation(booking.id);
               Alert.alert(t('success'), t('ticketActivated'));
               loadBookings();
@@ -275,6 +297,25 @@ const TicketsScreen = ({ navigation }) => {
     );
   };
 
+  // useEffect(() => {
+  //   if (!bookings?.length || mockUpdateInProgress.current) return;
+  //   const ensureMockTicket = async () => {
+  //     mockUpdateInProgress.current = true;
+  //     try {
+  //       const mockTicket = await getOrCreateMockTicket();
+  //       const existing = bookings.some(item => isMockTicket(item));
+  //       if (!existing) {
+  //         dispatch(fetchBookingsSuccess([mockTicket, ...bookings]));
+  //       }
+  //     } catch (error) {
+  //       console.log('Mock ticket init error:', error);
+  //     } finally {
+  //       mockUpdateInProgress.current = false;
+  //     }
+  //   };
+  //   ensureMockTicket();
+  // }, [bookings, dispatch]);
+
   const handleViewDetails = (booking) => {
     navigation.navigate('Details', {
       item: {
@@ -284,6 +325,36 @@ const TicketsScreen = ({ navigation }) => {
       }
     });
   };
+
+  // const handleResetMockTicket = async () => {
+  //   Alert.alert(
+  //     'Reset ticket mock',
+  //     'Vuoi davvero resettare il ticket mock?',
+  //     [
+  //       { text: t('cancel'), style: 'cancel' },
+  //       {
+  //         text: 'Reset',
+  //         style: 'destructive',
+  //         onPress: async () => {
+  //           try {
+  //             const mockTicket = await getOrCreateMockTicket();
+  //             const nextMockTicket = await createNewMockTicket();
+  //             await AsyncStorage.removeItem('@ticketActivationTimes');
+  //             await AsyncStorage.removeItem('unlockedVideoIds');
+  //             dispatch(fetchBookingsSuccess(
+  //               bookings
+  //                 .filter(item => !(item && isMockTicket(item)))
+  //                 .concat({ ...mockTicket, status: 'cancelled' }, nextMockTicket)
+  //             ));
+  //             loadBookings();
+  //           } catch (error) {
+  //             console.log('Mock ticket reset error:', error);
+  //           }
+  //         },
+  //       },
+  //     ]
+  //   );
+  // };
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('it-IT', {
@@ -445,7 +516,17 @@ const TicketsScreen = ({ navigation }) => {
           </View>
         ) : (
           filteredBookings.map(booking => booking && (
-            <View key={booking.id} style={styles.ticketCard}>
+            <TouchableOpacity
+              key={booking.id}
+              style={styles.ticketCard}
+              activeOpacity={0.9}
+              // disabled={!isMockTicket(booking)}
+              // onLongPress={() => {
+              //   if (isMockTicket(booking)) {
+              //     handleResetMockTicket();
+              //   }
+              // }}
+            >
               {/* Ticket Header */}
               <View style={styles.ticketHeader}>
                 <View style={styles.serviceInfo}>
@@ -494,7 +575,7 @@ const TicketsScreen = ({ navigation }) => {
                   <Text style={styles.detailsButtonText}>{t('details')}</Text>
                 </TouchableOpacity>
               </View>
-            </View>
+            </TouchableOpacity>
           ))
         )}
       </ScrollView>
