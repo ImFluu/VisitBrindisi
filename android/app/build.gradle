@@ -122,10 +122,11 @@ android {
         }
     }
     packagingOptions {
-        jniLibs {
-            def enableLegacyPackaging = findProperty('expo.useLegacyPackaging') ?: 'false'
-            useLegacyPackaging enableLegacyPackaging.toBoolean()
-        }
+        pickFirst '**/values/styles.xml'   // Pattern corretto che intercetta tutti i duplicati
+    jniLibs {
+        def enableLegacyPackaging = findProperty('expo.useLegacyPackaging') ?: 'false'
+        useLegacyPackaging enableLegacyPackaging.toBoolean()
+    }
     }
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
@@ -179,6 +180,7 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+    implementation files('libs/WalletCore-SDK-all.aar')
 }
 
 apply plugin: 'com.google.gms.google-services'
