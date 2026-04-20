@@ -122,11 +122,11 @@ android {
         }
     }
     packagingOptions {
-        pickFirst '**/values/styles.xml'   // Pattern corretto che intercetta tutti i duplicati
-    jniLibs {
-        def enableLegacyPackaging = findProperty('expo.useLegacyPackaging') ?: 'false'
-        useLegacyPackaging enableLegacyPackaging.toBoolean()
-    }
+        pickFirst '**/values/styles.xml'
+        jniLibs {
+            def enableLegacyPackaging = findProperty('expo.useLegacyPackaging') ?: 'false'
+            useLegacyPackaging enableLegacyPackaging.toBoolean()
+        }
     }
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
@@ -156,7 +156,7 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
-
+    implementation files('libs/WalletCore-SDK-all.aar')
     def isGifEnabled = (findProperty('expo.gif.enabled') ?: "") == "true";
     def isWebpEnabled = (findProperty('expo.webp.enabled') ?: "") == "true";
     def isWebpAnimatedEnabled = (findProperty('expo.webp.animated') ?: "") == "true";
@@ -180,7 +180,6 @@ dependencies {
     } else {
         implementation jscFlavor
     }
-    implementation files('libs/WalletCore-SDK-all.aar')
 }
 
 apply plugin: 'com.google.gms.google-services'
